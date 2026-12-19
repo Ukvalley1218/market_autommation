@@ -1,0 +1,48 @@
+{
+  "name": "@growth-valley/backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "db": "node scripts/dev-db.js",
+    "dev": "nodemon --quiet --watch src --ext js --exec \"node --env-file-if-exists=.env\" src/server.js",
+    "start": "node src/server.js",
+    "seed": "node --env-file-if-exists=.env src/seed/index.js",
+    "seed:demo": "node --env-file-if-exists=.env src/seed/index.js --demo",
+    "docs:permissions": "node scripts/permission-matrix.js",
+    "docs": "node scripts/docs.js",
+    "load-test": "node scripts/load-test.js",
+    "test": "vitest run",
+    "worker": "node --env-file-if-exists=.env src/worker.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
+    "@node-rs/argon2": "^2.2.2",
+    "bullmq": "^6.7.15",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "file-type": "^22.4.0",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1",
+    "mongoose": "^9.13.6",
+    "nodemailer": "^10.6.7",
+    "pdfkit": "^0.21.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "socket.io": "^4.8.4",
+    "swagger-ui-express": "^5.0.1",
+    "write-excel-file": "^4.1.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.11",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  }
+}

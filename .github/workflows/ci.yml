@@ -1,0 +1,40 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main, dev-stage]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm test
+      - name: The generated documents match the code
+        run: npm run docs && git diff --exit-code -- docs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: |
+          npm run db > db.log 2>&1 &
+          for i in $(seq 90); do (echo > /dev/tcp/127.0.0.1/27018) 2>/dev/null && break; sleep 2; done
+          npm run e2e
+        env: { SEED_ADMIN_EMAIL: admin@growthvalley.local, SEED_ADMIN_PASSWORD: ci-only-Password-1, SEED_DEMO_PASSWORD: ci-only-Password-2 }
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: browser-test-results, path: test-results }
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -f deploy/Dockerfile.api -t api .
+      - run: docker build -f deploy/Dockerfile.web -t web .

@@ -1,0 +1,32 @@
+# main goes to production and dev-stage to staging, after every check has passed.
+# Runs only where the repository variable DEPLOY_ENABLED is "true". See docs/DEPLOYMENT_GUIDE.md.
+name: Deploy
+on:
+  push:
+    branches: [main, dev-stage]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - name: Deploy over SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          DIR: ${{ vars.DEPLOY_DIR }}
+          TO: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+        run: |
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id "$TARGET" "set -e; cd '$DIR'; git fetch origin; git checkout --detach '$GITHUB_SHA'; bash deploy/deploy.sh '$TO'"

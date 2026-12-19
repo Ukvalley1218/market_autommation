@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/.data
+**/.dev-mail
+.git
+.github
+e2e
+docs
+deploy/backups
+test-results
+playwright-report

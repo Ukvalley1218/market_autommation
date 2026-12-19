@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Components use these names only: see docs/DESIGN_SYSTEM.md. */
+:root {
+  --canvas: #f6f8fb; --card: #ffffff; --elevated: #ffffff; --sidebar: #ffffff; --hover: #f1f5f9;
+  --ink: #0f172a; --subtle: #55647a; --on-canvas: #516075; --faint: #94a3b8; --line: #e2e8f0; --control: #8290a5;
+  --primary: #0f766e; --primary-hover: #115e59; --on-primary: #ffffff; --accent: #14b8a6; --primary-soft: #ccfbf1; --primary-text: #0f766e; --banner: #0f766e;
+  --secondary: #6366f1; --success: #16a34a; --warning: #f59e0b; --danger: #ef4444; --danger-text: #b91c1c; --danger-solid: #dc2626; --info: #2563eb;
+  --chart-done: #0d9488; --chart-review: #a855f7; --chart-progress: #f59e0b; --chart-ready: #2563eb; --chart-waiting: #94a3b8; --chart-parked: #cbd5e1;
+  color-scheme: light;
+}
+.dark {
+  --canvas: #0b1120; --card: #111c2e; --elevated: #1e293b; --sidebar: #0f172a; --hover: #1e293b;
+  --ink: #f8fafc; --subtle: #94a3b8; --on-canvas: #94a3b8; --faint: #64748b; --line: #263449; --control: #64748b;
+  --primary: #2dd4bf; --primary-hover: #5eead4; --on-primary: #042f2e; --accent: #2dd4bf; --primary-soft: #134e4a; --primary-text: #5eead4; --banner: #115e59;
+  --secondary: #818cf8; --success: #22c55e; --warning: #f59e0b; --danger: #f87171; --danger-text: #fca5a5; --danger-solid: #dc2626; --info: #60a5fa;
+  --chart-done: #0d9488; --chart-review: #a855f7; --chart-progress: #d97706; --chart-ready: #3b82f6; --chart-waiting: #64748b; --chart-parked: #334155;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
+  --color-canvas: var(--canvas); --color-card: var(--card); --color-elevated: var(--elevated); --color-sidebar: var(--sidebar); --color-hover: var(--hover);
+  --color-ink: var(--ink); --color-subtle: var(--subtle); --color-on-canvas: var(--on-canvas); --color-faint: var(--faint); --color-line: var(--line); --color-control: var(--control);
+  --color-primary: var(--primary); --color-primary-hover: var(--primary-hover); --color-on-primary: var(--on-primary); --color-accent: var(--accent);
+  --color-primary-soft: var(--primary-soft); --color-primary-text: var(--primary-text); --color-banner: var(--banner);
+  --color-secondary: var(--secondary); --color-success: var(--success); --color-warning: var(--warning); --color-danger: var(--danger); --color-danger-text: var(--danger-text); --color-danger-solid: var(--danger-solid); --color-info: var(--info);
+  --radius-card: 16px; --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-float: 0 12px 32px -8px rgb(15 23 42 / 0.2);
+  --animate-in: rise 180ms ease-out;
+  --animate-drawer: drawer 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-drawer-left: drawer-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 160ms ease-out;
+}
+@keyframes rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes drawer { from { translate: 100% 0; } }
+@keyframes drawer-left { from { translate: -100% 0; } }
+@keyframes fade { from { opacity: 0; } }
+
+@layer base {
+  * { border-color: var(--line); }
+  body { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button:not(:disabled), [role='menuitem'] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  ::selection { background: var(--primary-soft); color: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+/* FullCalendar, drawn with our tokens. */
+.gv-calendar {
+  --fc-border-color: var(--line); --fc-today-bg-color: color-mix(in srgb, var(--accent) 10%, transparent); --fc-page-bg-color: var(--card); --fc-list-event-hover-bg-color: var(--hover); --fc-neutral-bg-color: var(--hover);
+  --fc-button-bg-color: transparent; --fc-button-border-color: var(--line); --fc-button-text-color: var(--ink); --fc-button-hover-bg-color: var(--hover); --fc-button-hover-border-color: var(--line);
+  --fc-button-active-bg-color: var(--primary-soft); --fc-button-active-border-color: var(--primary-soft);
+}
+.gv-calendar .fc-toolbar { flex-wrap: wrap; gap: 10px; }
+.gv-calendar .fc-toolbar-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.gv-calendar .fc-button { border-radius: 10px; font-size: 13px; font-weight: 500; box-shadow: none !important; min-height: 38px; }
+.gv-calendar .fc-button-active { color: var(--primary-text) !important; }
+.gv-calendar .fc-day-other .fc-daygrid-day-top { opacity: 1; }
+.gv-calendar .fc-day-other { background: var(--canvas); }
+.gv-calendar .fc-event { cursor: pointer; border-radius: 6px; }
+.gv-calendar .fc-col-header-cell-cushion, .gv-calendar .fc-daygrid-day-number { color: var(--subtle); font-size: 12.5px; font-weight: 500; }
+
+/* React Flow, drawn with our tokens. */
+.react-flow { --xy-background-color: var(--canvas); --xy-edge-stroke: var(--faint); --xy-controls-button-background-color: var(--card); --xy-controls-button-color: var(--ink); --xy-controls-button-background-color-hover: var(--hover); --xy-controls-button-border-color: var(--line); --xy-minimap-background-color: var(--card); --xy-attribution-background-color: transparent; }
+
+@media print {
+  aside, header, [data-sonner-toaster], .no-print { display: none !important; }
+  body { background: #fff; }
+  main { max-width: none !important; padding: 0 !important; }
+}
+
+/* Long calendar entries wrap on a phone instead of widening the page. */
+.fc .fc-list-event-title, .fc .fc-list-event-title * { white-space: normal; overflow-wrap: anywhere; }

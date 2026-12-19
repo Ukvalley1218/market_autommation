@@ -1,0 +1,14 @@
+# API and worker share this image; the command decides which one runs.
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+COPY backend/package.json backend/
+COPY frontend/package.json frontend/
+RUN npm ci --omit=dev --workspace backend && npm cache clean --force
+COPY backend/src backend/src
+RUN mkdir -p /data/files && chown -R node:node /data
+USER node
+WORKDIR /app/backend
+EXPOSE 4000
+CMD ["node", "src/server.js"]

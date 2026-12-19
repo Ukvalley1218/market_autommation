@@ -1,0 +1,35 @@
+{
+  "name": "growth-valley",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n db,api,web -c gray,cyan,green \"npm run db -w backend\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "db": "npm run db -w backend",
+    "seed": "npm run seed -w backend",
+    "seed:demo": "npm run seed:demo -w backend",
+    "docs:permissions": "npm run docs:permissions -w backend",
+    "docs": "npm run docs -w backend",
+    "lint": "eslint .",
+    "test": "npm test --workspaces",
+    "build": "npm run build -w frontend",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
+  },
+  "type": "module"
+}
