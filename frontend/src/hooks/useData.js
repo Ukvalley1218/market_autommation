@@ -25,7 +25,7 @@ export function useGet(path, params = {}, options = {}) {
  */
 export function useSend() {
   const client = useQueryClient();
-  const { mutateAsync, isPending, variables } = useMutation({ mutationFn: async ({ path, method = 'POST', body = {}, success }) => {
+  const { mutateAsync, isPending, variables } = useMutation({ mutationFn: async ({ path, method = 'POST', body = method === 'GET' ? undefined : {}, success }) => { // Browsers refuse a GET that has a body.
     const result = await request(path, { method, body });
     // Said at once; the button stays busy until the page shows the change.
     if (success) toast.success(typeof success === 'function' ? success(result.data) : success);

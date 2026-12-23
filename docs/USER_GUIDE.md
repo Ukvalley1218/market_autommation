@@ -36,7 +36,7 @@ Add clients and hand them to a project manager, approve time off, follow load un
 
 ## HR
 
-Add or import employees, and put them in positions under **Team Pods**. When you deactivate someone, the app shows their open work and asks who takes over.
+Add or import employees. Choose a vacant **Position** while adding or editing someone, or fill positions under **Team Pods**. When you deactivate someone, the app shows their open work and asks who takes over.
 
 ## Administrators
 

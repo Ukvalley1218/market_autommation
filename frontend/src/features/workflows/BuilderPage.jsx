@@ -86,15 +86,21 @@ function Editor({ version }) {
     return r;
   };
   const check = async () => {
-    if (isDirty && !locked) { await save(); setPanel('check'); return; }
+    if (isDirty && !locked) { if (await save()) setPanel('check'); return; }
+    await checkSaved();
+  };
+  const checkSaved = async () => {
     const r = await act(`/workflow-versions/${version.id}/check`, undefined, { method: 'GET' });
     if (r) { setReport(r); setPanel('check'); }
   };
   const publish = async () => {
     setAsking(false);
-    const r = isDirty ? await save() : { isValid: true };
-    if (!r) return;
-    try { await run(`/workflow-versions/${version.id}/publish`); toast.success('Published. New projects use this version.'); } catch (err) { toast.error(err.message); check(); }
+    if (isDirty) {
+      const r = await save();
+      if (!r) return;
+      if (!r.isValid) { setPanel('check'); toast.error(`Not published. ${r.problems.find((p) => p.level === 'error').message}`); return; }
+    }
+    try { await run(`/workflow-versions/${version.id}/publish`); toast.success('Published. New projects use this version.'); } catch (err) { toast.error(err.details?.[0] ? `Not published. ${err.details[0].message}` : err.message); if (err.status === 409) await checkSaved(); }
   };
   const addStage = () => { const key = newKey('S'); change((d) => { const last = d.stages.at(-1)?.dayEnd ?? -1; return { ...d, stages: [...d.stages, { key, title: 'New stage', dayStart: last + 1, dayEnd: last + 1, workstreams: [] }] }; }); select({ type: 'stage', key }); };
   const stageKey = (selected && (selected.type === 'stage' ? selected.key : selected.type === 'stream' ? definition.stages.find((s) => s.workstreams.some((w) => w.key === selected.key))?.key : cardOf(definition.nodes, selected.key)?.stageKey)) ?? definition.stages[0]?.key;

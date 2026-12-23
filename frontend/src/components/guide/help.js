@@ -135,6 +135,7 @@ export const FIELD_HELP = {
   Subject: 'The subject line of the message.',
   'Who is told': 'Who receives the message.',
   Department: 'The department this belongs to.',
+  Position: 'The seat this person holds. Projects use it to choose who does the work.',
   Designation: 'The job title. Its role key lets workflows find the right person.',
   'Role key': 'A short code that workflows use to find the right person.',
   'Reports to': 'The position above this one in the organization tree.',

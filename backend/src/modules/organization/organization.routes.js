@@ -109,13 +109,28 @@ const employeeBody = z.object({
   name, email: z.union([z.literal(''), z.email('Enter a valid email address.')]).optional(), phone: z.string().trim().regex(/^[+\d][\d\s()-]{5,20}$/, 'Enter a valid phone number.').or(z.literal('')).optional(), joiningDate: z.iso.date().or(z.literal('')).optional(),
   skills: z.array(z.string().trim().min(1).max(60)).max(50).default([]), dailyCapacityMinutes: z.number().int().min(0).max(1440).optional(), notes: z.string().trim().max(3000).optional(), department: objectId.optional(),
 });
+/** Checks a position chosen on the employee form before anything is saved. Leaves the change in req.seatChange when there is one. */
+async function readSeatChange(req, position, person) {
+  const held = person && await Position.findOne({ holder: person._id });
+  if (String(held?._id ?? '') === (position ?? '')) return;
+  if (!req.permissions['pods.assign']) throw forbidden('You cannot give people positions.');
+  const refuse = (message) => badRequest('Some fields need attention.', [{ field: 'position', message }]);
+  if (person && person.employmentStatus !== 'active') throw refuse('Reactivate this person before giving them a position.');
+  const next = position && await Position.findOne({ _id: position, ...inOrganization(req) });
+  if (next?.holder) throw refuse(`${next.code} is already filled. Choose a vacant position.`);
+  req.seatChange = next ? { seat: next, holder: true } : { seat: held, holder: false };
+}
 const CSV_COLUMNS = ['code', 'name', 'email', 'phone', 'joiningDate', 'department', 'position', 'skills'];
 const openCards = (employee) => Task.find({ isCard: true, status: { $nin: ['completed', 'skipped', 'checker_approved'] }, $or: [{ assignee: employee }, { checker: employee }] });
 
 export const employeeRoutes = crud({
-  Model: Employee, module: 'employees', search: ['name', 'email', 'code', 'designation', 'skills'], sorts: ['code', 'joiningDate', 'designation'], body: employeeBody, references: { department: Department }, populate: [{ path: 'department', select: 'name' }, { path: 'pod', select: 'name' }],
+  Model: Employee, module: 'employees', search: ['name', 'email', 'code', 'designation', 'skills'], sorts: ['code', 'joiningDate', 'designation'], body: employeeBody.extend({ position: objectId.nullish() }), references: { department: Department, position: Position }, populate: [{ path: 'department', select: 'name' }, { path: 'pod', select: 'name' }, { path: 'position', select: 'code title holder' }],
   filters: { department: objectId, pod: objectId, employmentStatus: z.enum(['active', 'inactive']), availability: z.enum(['available', 'on_leave', 'unavailable']), designation: z.string().max(120) },
-  access: async (req) => (await accessFor(req)).employee, prepare: async (values, req, doc) => (doc ? values : { ...values, code: await nextEmployeeCode(req.user.organization) }),
+  access: async (req) => (await accessFor(req)).employee, prepare: async ({ position, ...values }, req, doc) => {
+    if (position !== undefined) await readSeatChange(req, position, doc);
+    return doc ? values : { ...values, code: await nextEmployeeCode(req.user.organization) };
+  },
+  afterChange: async (person, req) => { if (req.seatChange) await fillSeat(req, req.seatChange.seat, req.seatChange.holder ? String(person._id) : null); },
   extend: (router) => {
     router.get('/cards', requirePermission('employees.view'), async (req, res) => {
       const { employee } = await accessFor(req);

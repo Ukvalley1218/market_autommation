@@ -91,6 +91,8 @@ const employeeSchema = new mongoose.Schema({
 }, { timestamps: true });
 employeeSchema.index({ organization: 1, code: 1 }, { unique: true });
 employeeSchema.index({ organization: 1, pod: 1, employmentStatus: 1 });
+/** The seat this person holds now. The seat owns the link; this only reads it. */
+employeeSchema.virtual('position', { ref: 'Position', localField: '_id', foreignField: 'holder', justOne: true });
 export const Employee = mongoose.model('Employee', employeeSchema);
 
 /** A seat in the organisation. It outlives whoever holds it, and can be vacant. */

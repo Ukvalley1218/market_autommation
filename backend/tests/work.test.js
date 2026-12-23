@@ -3,7 +3,7 @@ import { deliverMessages, scanDeadlines } from '../src/jobs/jobs.js';
 import { AutomationRun } from '../src/modules/automation/automation.js';
 import { Client } from '../src/modules/clients/client.model.js';
 import { Notification } from '../src/modules/notifications/notification.models.js';
-import { Employee, Pod } from '../src/modules/organization/organization.models.js';
+import { Employee, Pod, Position } from '../src/modules/organization/organization.models.js';
 import { Project } from '../src/modules/projects/project.model.js';
 import { generateRecurring, RecurringRule } from '../src/modules/recurring/recurring.js';
 import { REPORTS } from '../src/modules/reports/report.service.js';
@@ -259,6 +259,25 @@ describe('people', () => {
     expect(ok(await s.hr1.post('/employees/import').send({ csv })).rows.map((r) => r.problems.length > 0)).toEqual([false, true]);
     expect((await s.hr1.post('/employees/import').send({ csv, commit: true })).status).toBe(409);
     expect(ok(await s.hr1.post('/employees/import').send({ csv: csv.split('\n').slice(0, 2).join('\n'), commit: true })).imported).toBe(1);
+  });
+  it('gives, changes and clears a position from the employee form', async () => {
+    const [{ department }, first] = [await Position.findOne().lean(), await Position.findOne({ holder: { $ne: null } }).lean()];
+    const seat = async (code) => String((await Position.create({ organization: first.organization, code, title: `Seat ${code}`, department, isOccupied: false }))._id);
+    const [a, b] = [await seat('ZZ1'), await seat('ZZ2')];
+    const taken = await s.hr1.post('/employees').send({ name: 'Refused Person', position: String(first._id) });
+    expect([taken.status, taken.body.error.details[0].field]).toEqual([422, 'position']);
+    expect(await Employee.exists({ name: 'Refused Person' })).toBeNull();
+    const { id } = ok(await s.hr1.post('/employees').send({ name: 'Seated Person', position: a }), 201);
+    const row = async () => ok(await s.hr1.get('/employees?search=Seated')).find((e) => e.id === id);
+    expect((await row()).position.code).toBe('ZZ1');
+    ok(await s.hr1.patch(`/employees/${id}`).send({ name: 'Seated Person', position: b, version: (await row()).version }));
+    expect((await row()).position.code).toBe('ZZ2');
+    expect(await Position.findById(a).lean()).toMatchObject({ holder: null, isOccupied: false });
+    ok(await s.hr1.patch(`/employees/${id}`).send({ notes: 'Position not sent' }));
+    expect((await row()).position.code).toBe('ZZ2');
+    ok(await s.hr1.patch(`/employees/${id}`).send({ position: null }));
+    expect((await row()).position ?? null).toBeNull();
+    await Position.deleteMany({ _id: { $in: [a, b] } });
   });
   it('asks for a replacement before someone leaves, then moves the work (BR-035)', async () => {
     const leaver = await who('se1'), replacement = await who('dv2');

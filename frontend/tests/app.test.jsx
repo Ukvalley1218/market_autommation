@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Tooltip } from 'radix-ui';
 import { MemoryRouter } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { KPI, LAYOUTS } from '@/features/dashboard/layouts';
 import { WIDGETS } from '@/features/dashboard/widgets';
 import { addNode, childrenOf, duplicateNode, move, patchNode, removeNode } from '@/features/workflows/definition';
 import { SearchInput } from '@/components/ui/Controls';
-import { keepSameList } from '@/hooks/useData';
+import { keepSameList, useSend } from '@/hooks/useData';
 import { PATHS } from '@/routes/AppRoutes';
 import { request, signIn } from '@/services/api';
 import { useAuth } from '@/stores/auth';
@@ -33,6 +34,15 @@ describe('API client', () => {
     const results = await Promise.all([request('/a'), request('/b')]);
     expect(results.map((r) => r.data)).toEqual(['/api/v1/a', '/api/v1/b']);
     expect(fetch.mock.calls.filter(([u]) => u.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+  it('sends no body with a GET, which browsers refuse', async () => {
+    const fetch = vi.fn(async (url, options) => { new Request(`http://test${url}`, { method: options.method, body: options.body }); return reply(200, { data: { problems: [] } }); });
+    vi.stubGlobal('fetch', fetch);
+    const wrapper = ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useSend(), { wrapper });
+    await expect(result.current.run('/check', undefined, 'GET')).resolves.toEqual({ problems: [] });
+    await result.current.run('/publish');
+    expect(fetch.mock.calls.map(([, o]) => o.body)).toEqual([undefined, '{}']);
   });
   it('marks the session expired when it cannot be refreshed', async () => {
     useAuth.setState({ status: 'authenticated', user: {} });

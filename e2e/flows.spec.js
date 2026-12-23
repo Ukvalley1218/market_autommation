@@ -91,6 +91,34 @@ test('a project goes from client to a finished, reviewed task', async ({ browser
   for (const tab of ['Overview', 'Tasks', 'Roadmap', 'Calendar', 'Team', 'Files', 'Meetings', 'Approvals', 'Activity', 'Settings']) { await pm.getByRole('tab', { name: tab, exact: true }).click(); await expect(pm.getByText('could not be loaded')).toHaveCount(0); }
 });
 
+test('an employee is given a position from the employee form', async ({ browser }) => {
+  const page = await as(browser, admin);
+  const code = `Z${stamp.slice(-6).toUpperCase()}`, name = `E2E Person ${stamp}`;
+  await page.goto('/pods');
+  await page.getByRole('button', { name: 'Add position' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Title').fill('E2E seat'); await form.getByLabel('Code').fill(code);
+  await form.getByLabel('Designation').selectOption({ index: 1 }); await form.getByLabel('Department').selectOption({ index: 1 });
+  await form.getByRole('button', { name: 'Save position' }).click();
+  await expect(form).toHaveCount(0);
+  await page.goto('/employees');
+  await page.getByRole('button', { name: 'Add employee' }).click();
+  await form.getByLabel('Name').fill(name);
+  await pick(form, 'Position', code);
+  await form.getByRole('button', { name: 'Add employee' }).click();
+  await expect(form).toHaveCount(0);
+  await page.getByLabel('Search employees').fill(name);
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText('E2E seat')).toBeVisible();
+  // Editing keeps the position, and "No position" clears it.
+  await row.getByRole('button', { name: `Edit ${name}` }).click();
+  await expect(form.getByRole('combobox', { name: 'Position' }).locator('option:checked')).toHaveText(new RegExp(code));
+  await form.getByRole('combobox', { name: 'Position' }).selectOption('');
+  await form.getByRole('button', { name: 'Save changes' }).click();
+  await expect(form).toHaveCount(0);
+  await expect(row.getByText('None')).toBeVisible();
+});
+
 test('a workflow is drafted, checked and published', async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await as(browser, admin);
@@ -106,6 +134,13 @@ test('a workflow is drafted, checked and published', async ({ browser }) => {
   await details.getByLabel('Title').fill('E2E extra task');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(details.getByText('“E2E extra task” has no execution role.')).toBeVisible();
+  // Publishing a saved draft with errors says what is wrong and lists it.
+  await details.getByRole('tab', { name: 'Details', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText('Not published.', { exact: false })).toBeVisible();
+  await expect(details.getByText('“E2E extra task” has no execution role.')).toBeVisible();
+  await expect(page.getByText('Cannot reach the server', { exact: false })).toHaveCount(0);
   await details.getByRole('button', { name: /has no execution role/ }).click();
   await pick(details, 'Who does it', 'CO ·');
   await pick(details, 'Who checks it', 'PO ·');

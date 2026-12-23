@@ -17,7 +17,7 @@ import { DataTable } from './DataTable';
 export const col = (id, title, render, sortable) => ({ id, meta: { title, sortable }, cell: ({ row }) => render(row.original) });
 export const linkCell = (to, title, subtitle) => <div className="min-w-0"><Link to={to} className="font-medium hover:text-primary-text hover:underline">{title}</Link>{subtitle && <p className="text-[13px] text-subtle">{subtitle}</p>}</div>;
 
-/** List, filters, create, edit and delete for one kind of record, all described by props. */
+/** List, filters, create, edit and delete for one kind of record, all described by props. `fields` may be a function of the record being edited. */
 export function ResourcePage({ title, description, path, noun, columns, fields, filters = [], fixed = {}, defaultSort, can: rights = {}, toForm = (r) => r, toBody = (v) => v, actions, rowActions, headerExtra, empty, embedded, wide, canEditRow = () => true, children }) {
   useTitle(title);
   const can = useCan();
@@ -57,7 +57,7 @@ export function ResourcePage({ title, description, path, noun, columns, fields, 
         )}
       </Card>
       {children}
-      <FormModal open={Boolean(form)} onClose={close} wide={wide} title={form?.id ? `Edit ${noun}` : `Add ${noun}`} fields={fields ?? []} values={toForm(form ?? {})} onSubmit={save} success="Saved" submitLabel={form?.id ? 'Save changes' : `Add ${noun}`} />
+      <FormModal open={Boolean(form)} onClose={close} wide={wide} title={form?.id ? `Edit ${noun}` : `Add ${noun}`} fields={(typeof fields === 'function' ? fields(form ?? {}) : fields) ?? []} values={toForm(form ?? {})} onSubmit={save} success="Saved" submitLabel={form?.id ? 'Save changes' : `Add ${noun}`} />
       <ConfirmationDialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)} danger busy={busy} title={`Delete this ${noun}?`} description={`“${deleting?.name ?? deleting?.title}” will be removed. This cannot be undone.`} confirmLabel="Delete"
         onConfirm={async () => { await act(`${path}/${deleting.id}`, {}, { method: 'DELETE', success: 'Deleted' }); setDeleting(null); }} />
     </>

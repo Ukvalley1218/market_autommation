@@ -26,7 +26,12 @@ import { optionsOf } from '@/utils/status';
 const useEmployeeFields = () => {
   const can = useCan();
   const departments = useOptions(can('departments.view') ? '/departments' : null);
-  return [{ name: 'name', label: 'Name', required: true }, { name: 'department', label: 'Department', type: 'select', options: departments }, { name: 'email', label: 'Email', type: 'email' }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'joiningDate', label: 'Joining date', type: 'date', empty: '' }, { name: 'dailyCapacityMinutes', label: 'Minutes of work a day', type: 'number', min: 0, max: 1440, hint: 'Empty uses the company setting.' }, { name: 'skills', label: 'Skills', type: 'tags' }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 3 }];
+  const mayAssign = can('pods.view') && can('pods.assign');
+  const seats = useGet(mayAssign && '/positions', { pageSize: 100 }).data ?? [];
+  const seatOption = (p) => ({ value: p.id, label: `${p.code} · ${p.title}${p.pod?.name ? ` (${p.pod.name})` : ''}` });
+  /** Offers vacant positions and the one this person already holds. */
+  const position = (e) => ({ name: 'position', label: 'Position', type: 'select', empty: null, placeholder: 'No position', hint: 'Only vacant positions are listed. The department follows the position.', options: [...(e.position ? [seatOption(seats.find((p) => p.id === e.position.id) ?? e.position)] : []), ...seats.filter((p) => !p.holder && p.id !== e.position?.id).map(seatOption)] });
+  return (e) => [{ name: 'name', label: 'Name', required: true }, ...(mayAssign && e.employmentStatus !== 'inactive' ? [position(e)] : []), { name: 'department', label: 'Department', type: 'select', options: departments }, { name: 'email', label: 'Email', type: 'email' }, { name: 'phone', label: 'Phone', type: 'tel' }, { name: 'joiningDate', label: 'Joining date', type: 'date', empty: '' }, { name: 'dailyCapacityMinutes', label: 'Minutes of work a day', type: 'number', min: 0, max: 1440, hint: 'Empty uses the company setting.' }, { name: 'skills', label: 'Skills', type: 'tags' }, { name: 'notes', label: 'Notes', type: 'textarea', rows: 3 }];
 };
 
 function ImportModal({ open, onClose }) {
@@ -77,7 +82,7 @@ export function EmployeesPage() {
   return (
     <ResourcePage title="Employees" noun="employee" description="Everyone who does, checks or manages work" path="/employees" wide actions={tools} fields={fields} can={{ create: 'employees.create', edit: 'employees.edit' }} defaultSort="name"
       filters={[{ name: 'department', label: 'Departments', options: departments }, { name: 'pod', label: 'Pods', options: pods }, { name: 'employmentStatus', label: 'Employment', all: 'Active and inactive', options: optionsOf('active', 'inactive') }, { name: 'availability', label: 'Availability', all: 'Any availability', options: optionsOf('available', 'on_leave', 'unavailable') }]}
-      columns={[col('name', 'Employee', (e) => <span className="flex items-center gap-3"><Avatar name={e.name} />{linkCell(`/employees/${e.id}`, e.name, e.code)}</span>, true), col('designation', 'Position', (e) => e.designation ?? <span className="text-subtle">None</span>, true), col('department', 'Department', (e) => e.department?.name ?? ''), col('pod', 'Pod', (e) => e.pod?.name ?? 'Shared'), col('availability', 'Availability', (e) => <StatusBadge status={e.employmentStatus === 'inactive' ? 'inactive' : e.availability} />)]}>
+      columns={[col('name', 'Employee', (e) => <span className="flex items-center gap-3"><Avatar name={e.name} />{linkCell(`/employees/${e.id}`, e.name, e.code)}</span>, true), col('designation', 'Position', (e) => e.position?.title ?? (e.employmentStatus === 'inactive' ? e.designation : null) ?? <span className="text-subtle">None</span>, true), col('department', 'Department', (e) => e.department?.name ?? ''), col('pod', 'Pod', (e) => e.pod?.name ?? 'Shared'), col('availability', 'Availability', (e) => <StatusBadge status={e.employmentStatus === 'inactive' ? 'inactive' : e.availability} />)]}>
       <ImportModal open={importing} onClose={() => setImporting(false)} />
     </ResourcePage>
   );
@@ -111,7 +116,7 @@ export function EmployeePage() {
             {tab === 'availability' && <Card>{e.leaves.length ? <ul className="divide-y px-5">{e.leaves.map((l) => <li key={l.id} className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{day(l.from, { dateStyle: 'medium' })} – {day(l.to, { dateStyle: 'medium' })}</p><p className="text-[13px] text-subtle">{l.reason}</p></div><StatusBadge status={l.status} /></li>)}</ul> : <EmptyState title="No time off recorded" />}</Card>}
             {tab === 'files' && <FilesTab filter={e.account && { uploadedBy: e.account.id }} context={(f) => f.task?.title ?? f.project?.name} />}
             {tab === 'activity' && <SectionCard title="Recent activity">{e.activity.length ? <History events={e.activity} withTask /> : <EmptyState title="Nothing recorded yet" />}</SectionCard>}
-            <FormModal open={open === 'edit'} onClose={() => setOpen(null)} wide title="Edit employee" fields={fields} values={e} success="Employee saved" submitLabel="Save changes" onSubmit={(v) => run(`/employees/${id}`, { ...v, version: e.version }, 'PATCH')} />
+            <FormModal open={open === 'edit'} onClose={() => setOpen(null)} wide title="Edit employee" fields={fields(e)} values={e} success="Employee saved" submitLabel="Save changes" onSubmit={(v) => run(`/employees/${id}`, { ...v, version: e.version }, 'PATCH')} />
             <FormModal open={open === 'leave'} onClose={() => setOpen(null)} title={`Deactivate ${e.name}?`} description={total ? `${plural(e.openTasks, 'open task')} and ${plural(e.openReviews, 'review')} must go to someone else.` : 'They have no open work. Their sign-in stops working.'} submitLabel="Deactivate" danger success="Employee deactivated" fields={[...(total ? [{ name: 'replacement', label: 'Who takes over', type: 'select', options: options.filter((o) => o.value !== id), required: true, wide: true }] : []), { name: 'reason', label: 'Reason', type: 'textarea', rows: 3, required: true }]} onSubmit={(v) => run(`/employees/${id}/deactivate`, v)} />
           </>
         );
