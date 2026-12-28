@@ -20,7 +20,7 @@ if (wantsDemo && env.isProduction) {
 await connectDatabase();
 try {
   const context = await seedOrganization();
-  say('Organisation ready: 8 roles, 13 departments, 2 pods, 27 positions (23 occupied, 4 vacant).');
+  say('Organisation ready: 8 roles, 13 departments, 2 pods, 27 positions.');
 
   const organization = context.org._id;
   if (!(await User.exists({ email: env.SEED_ADMIN_EMAIL.toLowerCase() }))) {

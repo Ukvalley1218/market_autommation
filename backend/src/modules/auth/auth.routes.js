@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { authenticate, requireAppHeader } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { inBackground } from '../../services/events.js';
 import { AppError, notFound } from '../../utils/errors.js';
 import { objectId, ok } from '../../utils/http.js';
 import { audit } from '../audit/audit.js';
@@ -58,7 +59,7 @@ authRoutes.post('/logout', requireAppHeader, async (req, res) => {
 authRoutes.post('/forgot-password', perAddress, perAccount, validate({ body: z.object({ email }) }), (req, res) => {
   // Answer first, so neither the reply nor its timing shows whether the account exists.
   ok(res, { sent: true });
-  auth.requestReset(req.valid.body.email).catch((err) => req.log.error({ err }, 'Password reset mail failed'));
+  inBackground(() => auth.requestReset(req.valid.body.email), (err) => req.log.error({ err }, 'Password reset mail failed'));
 });
 
 for (const [path, purpose] of [['/reset-password', 'reset'], ['/activate', 'activate']]) {

@@ -47,7 +47,7 @@ async function podStats(organization) {
     const people = load.people.filter((p) => mine.some((s) => s.holder?._id.equals(p.id)) && p.capacity);
     const sum = (k) => people.reduce((a, p) => a + p[k], 0);
     const t = tasks.find((x) => x._id && pod && x._id.equals(pod));
-    return { positions: present(mine), filled: mine.filter((s) => s.isOccupied).length, vacant: mine.filter((s) => !s.isOccupied).length, activeProjects: projects.filter((p) => pod && p.pod.equals(pod)).length, pendingTasks: t?.pending ?? 0, overdueTasks: t?.overdue ?? 0, utilization: sum('capacity') ? Math.round((sum('planned') / sum('capacity')) * 100) : null };
+    return { positions: present(mine), filled: mine.filter((s) => s.holder).length, vacant: mine.filter((s) => !s.holder).length, activeProjects: projects.filter((p) => pod && p.pod.equals(pod)).length, pendingTasks: t?.pending ?? 0, overdueTasks: t?.overdue ?? 0, utilization: sum('capacity') ? Math.round((sum('planned') / sum('capacity')) * 100) : null };
   };
 }
 export const podRoutes = crud({
@@ -66,11 +66,11 @@ async function fillSeat(req, seat, holderId) {
     if (!person) throw badRequest('Some fields need attention.', [{ field: 'holder', message: 'Choose an active employee.' }]);
     if (seat.holder?.equals(holderId)) return;
     if (seat.holder) throw conflict('This position is already filled. Empty it first.');
-    await Position.updateMany({ holder: person._id }, { holder: null, isOccupied: false });
+    await Position.updateMany({ holder: person._id }, { holder: null });
     person.set({ designation: seat.title, department: seat.department, pod: seat.pod });
     await person.save();
   }
-  seat.set({ holder: holderId, isOccupied: Boolean(holderId) });
+  seat.set({ holder: holderId });
   await seat.save();
   await audit(req, { action: holderId ? 'position.filled' : 'position.vacated', module: 'pods', recordId: seat._id, before: { holder: before }, after: { holder: holderId } });
 }
@@ -86,7 +86,7 @@ export const positionRoutes = crud({
   Model: Position, module: 'pods', search: ['code', 'title'], sort: 'code', sorts: ['title'], populate: seatPopulate, filters: { pod: objectId }, body: seatBody, references: { designation: Designation, department: Department, pod: Pod, backupPosition: Position, reportsTo: Position },
   prepare: async (values, req, doc) => {
     if (doc) for (const field of ['backupPosition', 'reportsTo']) if (values[field]) await assertNoLoop(req.user.organization, doc._id, field, values[field]);
-    return doc ? values : { ...values, isOccupied: false };
+    return values;
   },
   extend: (router) => router.post('/:id/holder', requirePermission('pods.assign'), validate({ ...idParam, body: z.object({ holder: objectId.nullable() }) }), async (req, res) => {
     const seat = await Position.findOne({ _id: req.valid.params.id, ...inOrganization(req) });
@@ -194,7 +194,7 @@ export const employeeRoutes = crud({
       if (cards.length && !replacement) throw conflict(`${person.name} has ${cards.length} open tasks or reviews. Choose who takes them over.`);
       const moved = await moveWork(req, cards, person._id, replacement, reason);
       if (moved.problems.length) throw conflict(`${moved.count} of ${cards.length} tasks were moved. These were not: ${moved.problems.slice(0, 3).join(' ')}`);
-      await Position.updateMany({ holder: person._id }, { holder: null, isOccupied: false });
+      await Position.updateMany({ holder: person._id }, { holder: null });
       person.employmentStatus = 'inactive';
       await person.save();
       const user = await User.findOneAndUpdate({ employee: person._id }, { status: 'deactivated' });

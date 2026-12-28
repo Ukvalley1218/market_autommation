@@ -158,7 +158,7 @@ export function TaskPanel({ id, inline }) {
         const side = (
           <div className="space-y-6">
             <Details className={inline ? 'sm:grid-cols-2 xl:grid-cols-1' : 'grid-cols-2 sm:grid-cols-2'} items={[
-              ['Done by', t.assignee?.name], ['Checked by', t.checker?.name], ['Due', t.dueDate && <span className={cn(late && 'font-medium text-danger-text')}>{shortDate(t.dueDate, zone)}{late && ', overdue'}</span>], ['Priority', <StatusBadge key="p" status={t.priority} />],
+              ['Done by', t.assignee?.name], ['Checked by', t.reviewSkipped ? 'Review skipped' : t.checker?.name], ['Due', t.dueDate && <span className={cn(late && 'font-medium text-danger-text')}>{shortDate(t.dueDate, zone)}{late && ', overdue'}</span>], ['Priority', <StatusBadge key="p" status={t.priority} />],
               ['Estimate', t.estimatedMinutes && hours(t.estimatedMinutes)], ['Time spent', t.actualMinutes && hours(t.actualMinutes)], ['Stage', t.stage?.name], ['Workstream', t.workstream],
             ]} />
             {t.labels?.length > 0 && <div className="flex flex-wrap gap-1.5">{t.labels.map((l) => <Pill key={l}>{l}</Pill>)}</div>}

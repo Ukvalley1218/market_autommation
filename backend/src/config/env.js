@@ -48,8 +48,14 @@ if (!parsed.success) {
   throw new Error(`Invalid environment configuration\n${lines.join('\n')}`);
 }
 
+/** Mail servers refuse or junk a sender on a made-up domain, so the placeholder gives way to the account that signs in. */
+export function senderFor({ MAIL_FROM, SMTP_USER, ORG_NAME }) {
+  return /\.local>?$/.test(MAIL_FROM) && SMTP_USER?.includes('@') ? `"${ORG_NAME.replace(/["\\\r\n]/g, '')}" <${SMTP_USER}>` : MAIL_FROM;
+}
+
 export const env = {
   ...parsed.data,
+  MAIL_FROM: senderFor(parsed.data),
   JWT_SECRET: parsed.data.JWT_SECRET ?? randomBytes(48).toString('hex'),
   isProduction: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',

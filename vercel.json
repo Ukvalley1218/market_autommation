@@ -2,6 +2,12 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build -w frontend",
   "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/jobs.js": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "schedules": {
+    "background-jobs": { "schedule": "*/15 * * * *", "function": "api/jobs" }
+  },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/health/(.*)", "destination": "/api" },

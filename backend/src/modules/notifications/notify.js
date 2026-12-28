@@ -1,7 +1,7 @@
 import { env } from '../../config/env.js';
 import { pushToUsers } from '../../services/realtime.js';
 import { User } from '../users/user.model.js';
-import { CommunicationLog, DEFAULT_TEMPLATES, Notification, NotificationPreference, NotificationTemplate } from './notification.models.js';
+import { CommunicationLog, DEFAULT_EMAIL, DEFAULT_TEMPLATES, Notification, NotificationPreference, NotificationTemplate } from './notification.models.js';
 
 export const fill = (text, values) => text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => values[k] ?? '');
 export async function renderTemplate(organization, key, values) {
@@ -22,7 +22,7 @@ export async function notify({ organization, users, category, title, body, link,
   const [people, preferences] = await Promise.all([User.find({ _id: { $in: ids }, organization, status: 'active' }).lean(), NotificationPreference.find({ user: { $in: ids } }).lean()]);
   const reached = [];
   for (const person of people) {
-    const preference = preferences.find((p) => p.user.equals(person._id)) ?? { off: [], email: ['escalations', 'digest'] };
+    const preference = preferences.find((p) => p.user.equals(person._id)) ?? { off: [], email: DEFAULT_EMAIL };
     if (!preference.off.includes(category)) {
       try { await Notification.create({ organization, user: person._id, category, title, body, link, dedupeKey }); reached.push(person._id); } catch (err) { if (!isDuplicate(err)) throw err; continue; }
     }

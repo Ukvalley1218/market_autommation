@@ -20,7 +20,7 @@ workloadRoutes.get('/', requirePermission('workload.view'), validate({ query: z.
   const [load, unallocated, vacancies] = await Promise.all([
     workload(access.employee, clock, req.valid.query.days),
     Task.find({ $and: [access.task, { isCard: true, status: { $in: PENDING_STATUSES }, $or: [{ assignee: null }, { checker: null }] }] }).limit(50).select('code title').lean(),
-    req.permissions['pods.view'] ? Position.find({ organization: req.user.organization, isOccupied: false }).populate('pod', 'name').populate({ path: 'backupPosition', select: 'code', populate: { path: 'holder', select: 'name' } }).lean() : [],
+    req.permissions['pods.view'] ? Position.find({ organization: req.user.organization, holder: null }).populate('pod', 'name').populate({ path: 'backupPosition', select: 'code', populate: { path: 'holder', select: 'name' } }).lean() : [],
   ]);
   ok(res, { ...load, unallocated: present(unallocated), vacancies: present(vacancies) });
 });
@@ -33,7 +33,7 @@ workloadRoutes.post('/simulate', requirePermission('workload.configure'), valida
 }) }), async (req, res) => {
   const { template, hoursPerDay, ...input } = req.valid.body;
   const organization = req.user.organization;
-  const [version, seats, roles, pods] = await Promise.all([latestPublished(organization, template), Position.find({ organization, isOccupied: true }).populate('designation pod').lean(), Designation.find({ organization }).lean(), Pod.find({ organization, isActive: true }).sort('name').lean()]);
+  const [version, seats, roles, pods] = await Promise.all([latestPublished(organization, template), Position.find({ organization, holder: { $ne: null } }).populate('designation pod').lean(), Designation.find({ organization }).lean(), Pod.find({ organization, isActive: true }).sort('name').lean()]);
   const stages = new Map(version.stages.map((s) => [s.key, s]));
   const index = indexNodes(version.nodes);
   const inside = new Map();

@@ -22,7 +22,7 @@ skipped and deferred can be reached from most open statuses
 | Mark done | Manager | checker approved | completed |
 | Record as done elsewhere | Manager, with a reason | ready, assigned, in progress | completed |
 | Skip, undo | Manager, with a reason | open statuses | skipped, waiting |
-| Do later, bring back | Manager, with a reason | waiting, ready, assigned | deferred, waiting |
+| Do later, bring back | Manager, with a reason | waiting, ready, assigned | deferred, then back to assigned if it was assigned and can still start, otherwise waiting |
 | Reopen | Manager, with a reason | completed | assigned |
 
 Approval alone does not open the next task: the manager's "Mark done" does.

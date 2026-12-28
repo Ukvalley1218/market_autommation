@@ -28,7 +28,7 @@ export default function IntegrationsPage() {
         {(x) => (
           <div className="space-y-4">
             <ul className="grid gap-4 md:grid-cols-2">
-              <Service icon={Mail} title="Email" state={x.email.isConnected ? 'Connected' : 'Not connected'}><p>{x.email.isConnected ? `Sent from ${x.email.from}.` : 'No mail server is set. Messages are written to a folder on the server instead.'}</p>{canEdit && <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => act('/integrations/email/test', {}, { success: (r) => `Test email queued for ${r.to}` })}>Send me a test email</Button>}</Service>
+              <Service icon={Mail} title="Email" state={x.email.isConnected ? 'Connected' : 'Not connected'}><p>{x.email.isConnected ? `Sent from ${x.email.from}.` : 'No mail server is set. Messages are written to a folder on the server instead.'}</p>{canEdit && <Button size="sm" variant="outline" className="mt-2" disabled={busy} onClick={() => act('/integrations/email/test', {}, { success: (r) => `Test email sent to ${r.to}` })}>Send me a test email</Button>}</Service>
               <Service icon={HardDrive} title="File storage" state={x.storage.kind === 's3' ? 'S3' : 'This server'}><p>Set in the server’s environment file.</p></Service>
               <Service icon={Timer} title="Background jobs" state={x.jobs.kind}><p>Reminders, recurring tasks and message delivery.</p></Service>
               <Service icon={Briefcase} title="CRM and other tools" state="By webhook"><p>Add a webhook below, then an automation rule that calls it.</p></Service>

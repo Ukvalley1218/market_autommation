@@ -8,11 +8,12 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { mailProblem, sendMailNow } from '../../services/mailer.js';
 import { decrypt, encrypt } from '../../services/secrets.js';
 import { crud } from '../../utils/crud.js';
+import { conflict } from '../../utils/errors.js';
 import { ok } from '../../utils/http.js';
 import { audit } from '../audit/audit.js';
-import { queueMessage } from '../notifications/notify.js';
 
 const organization = { type: mongoose.ObjectId, ref: 'Organization', required: true };
 export const Integration = mongoose.model('Integration', new mongoose.Schema({ organization, key: { type: String, required: true }, isActive: { type: Boolean, default: false }, config: mongoose.Mixed, secret: String }, { timestamps: true }).index({ organization: 1, key: 1 }, { unique: true }));
@@ -78,8 +79,10 @@ integrationRoutes.put('/whatsapp', requirePermission('integrations.configure'), 
   ok(res, { saved: true });
 });
 integrationRoutes.post('/email/test', requirePermission('integrations.configure'), async (req, res) => {
-  await queueMessage({ organization: req.user.organization, channel: 'email', to: req.user.email, subject: 'Growth Valley test email', text: 'Email delivery works.', dedupeKey: `test:${req.id}` });
-  ok(res, { queued: true, to: req.user.email });
+  if (!env.SMTP_HOST && !env.isTest) throw conflict('No mail server is set. Fill in SMTP_HOST, SMTP_USER and SMTP_PASSWORD in the server’s environment, then restart it.');
+  // Sent at once, not queued, so the answer says whether it really worked.
+  try { await sendMailNow({ to: req.user.email, subject: 'Growth Valley test email', text: 'Email delivery works.' }); } catch (err) { throw mailProblem(err); }
+  ok(res, { sent: true, to: req.user.email });
 });
 integrationRoutes.use('/webhooks', crud({
   Model: Webhook, module: 'integrations', permissions: { create: 'integrations.configure', edit: 'integrations.configure', remove: 'integrations.configure' }, remove: true,

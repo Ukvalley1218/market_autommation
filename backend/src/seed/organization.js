@@ -69,7 +69,7 @@ export async function seedOrganization() {
   const linked = new Set(await Position.find({ organization, designation: { $ne: null } }).distinct('code'));
   for (const p of POSITIONS) {
     positions[p.code] = await insert(Position, { organization, code: p.code }, {
-      title: p.title, department: departments[p.department]._id, pod: p.pod && pods[p.pod]._id, isOccupied: !p.backup,
+      title: p.title, department: departments[p.department]._id, pod: p.pod && pods[p.pod]._id,
     });
   }
   // Proposed reporting lines: docs/OPEN_DECISIONS.md (D-08).

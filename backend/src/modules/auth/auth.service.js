@@ -1,6 +1,6 @@
 import { hash, verify } from '@node-rs/argon2';
 import { env } from '../../config/env.js';
-import { sendMail } from '../../services/mailer.js';
+import { sendMailNow } from '../../services/mailer.js';
 import { badRequest, unauthorized, AppError } from '../../utils/errors.js';
 import { User } from '../users/user.model.js';
 import { LinkToken, LoginHistory, RefreshToken, Session } from './auth.models.js';
@@ -77,7 +77,7 @@ export async function sendAccountLink(user, purpose) {
   const reset = purpose === 'reset';
   // The token sits in the fragment, which browsers never send to servers or in Referer.
   const url = `${env.WEB_ORIGIN}/${reset ? 'reset-password' : 'activate'}#token=${token}`;
-  await sendMail({
+  await sendMailNow({
     to: user.email,
     subject: reset ? 'Reset your Growth Valley password' : 'Activate your Growth Valley account',
     text: `Hello ${user.name},\n\n${reset

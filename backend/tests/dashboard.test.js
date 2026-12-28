@@ -15,7 +15,7 @@ const load = async (code) => {
 describe('seed', () => {
   it('creates 27 positions, 4 of them vacant and covered by the right backup', async () => {
     expect(await Position.countDocuments()).toBe(27);
-    const vacant = await Position.find({ isOccupied: false }).sort('code').populate('backupPosition');
+    const vacant = await Position.find({ holder: null }).sort('code').populate('backupPosition');
     expect(vacant.map((p) => `${p.code}>${p.backupPosition.code}`)).toEqual(['CO2>CO1', 'GD2>GD1', 'SM6>SM5', 'SU2>SU1']);
   });
   it('can run again without duplicating anything', async () => {

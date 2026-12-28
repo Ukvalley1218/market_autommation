@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 const { ObjectId } = mongoose;
 const organization = { type: ObjectId, ref: 'Organization', required: true };
 export const CATEGORIES = { assignments: 'Assignments', reviews: 'Reviews', deadlines: 'Deadlines', projects: 'Projects and stages', meetings: 'Meetings', approvals: 'Client approvals', comments: 'Comments and mentions', escalations: 'Escalations', digest: 'Summaries' };
+/** Everything is emailed until a person turns a category off in their preferences. */
+export const DEFAULT_EMAIL = Object.keys(CATEGORIES);
 
 const notificationSchema = new mongoose.Schema({
   organization, user: { type: ObjectId, ref: 'User', required: true }, category: { type: String, enum: Object.keys(CATEGORIES), required: true },
@@ -14,7 +16,7 @@ notificationSchema.index({ user: 1, readAt: 1, createdAt: -1 });
 notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 86_400 });
 export const Notification = mongoose.model('Notification', notificationSchema);
 
-export const NotificationPreference = mongoose.model('NotificationPreference', new mongoose.Schema({ organization, user: { type: ObjectId, ref: 'User', required: true, unique: true }, off: [String], email: { type: [String], default: ['escalations', 'digest'] } }, { timestamps: true }));
+export const NotificationPreference = mongoose.model('NotificationPreference', new mongoose.Schema({ organization, user: { type: ObjectId, ref: 'User', required: true, unique: true }, off: [String], email: { type: [String], default: DEFAULT_EMAIL } }, { timestamps: true }));
 
 /** Outgoing messages and their delivery history. Doubles as the queue, so nothing is lost if a process stops. */
 const logSchema = new mongoose.Schema({

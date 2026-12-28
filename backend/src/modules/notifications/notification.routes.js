@@ -5,7 +5,7 @@ import { validate } from '../../middleware/validate.js';
 import { crud, idParam, listPage } from '../../utils/crud.js';
 import { conflict, notFound } from '../../utils/errors.js';
 import { ok, pageQuery } from '../../utils/http.js';
-import { CATEGORIES, CommunicationLog, Notification, NotificationPreference, NotificationTemplate } from './notification.models.js';
+import { CATEGORIES, CommunicationLog, DEFAULT_EMAIL, Notification, NotificationPreference, NotificationTemplate } from './notification.models.js';
 
 const category = z.enum(Object.keys(CATEGORIES));
 export const notificationRoutes = Router();
@@ -26,7 +26,7 @@ notificationRoutes.post('/:id/read', validate({ ...idParam, body: z.object({ rea
   ok(res, { read: req.valid.body.read });
 });
 notificationRoutes.get('/preferences', async (req, res) => {
-  const saved = (await NotificationPreference.findOne({ user: req.user._id }).lean()) ?? { off: [], email: ['escalations', 'digest'] };
+  const saved = (await NotificationPreference.findOne({ user: req.user._id }).lean()) ?? { off: [], email: DEFAULT_EMAIL };
   ok(res, Object.entries(CATEGORIES).map(([key, label]) => ({ key, label, inApp: !saved.off.includes(key), email: saved.email.includes(key) })));
 });
 notificationRoutes.put('/preferences', validate({ body: z.object({ preferences: z.array(z.object({ key: category, inApp: z.boolean(), email: z.boolean() })) }) }), async (req, res) => {

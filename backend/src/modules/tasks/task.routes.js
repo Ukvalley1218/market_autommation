@@ -25,13 +25,14 @@ const reason = z.string().trim().max(1000).optional();
 /** Adds subtask, comment and file counts to a list of cards. */
 export async function withCounts(cards) {
   const ids = cards.map((c) => c.id ?? c._id);
-  const [leaves, comments, files] = await Promise.all([
+  const [leaves, comments, files, unreviewed] = await Promise.all([
     Task.aggregate([{ $match: { card: { $in: ids }, isLeaf: true, status: { $ne: 'skipped' } } }, { $group: { _id: '$card', total: { $sum: 1 }, ticked: { $sum: { $cond: ['$ticked', 1, 0] } } } }]),
     Comment.aggregate([{ $match: { task: { $in: ids } } }, { $group: { _id: '$task', n: { $sum: 1 } } }]),
     Attachment.aggregate([{ $match: { task: { $in: ids }, status: 'stored', isLatest: true } }, { $group: { _id: '$task', n: { $sum: 1 } } }]),
+    tasks.finishedWithoutReview(cards.filter((c) => c.status === 'completed').map((c) => c.id)),
   ]);
   const of = (rows, id) => rows.find((r) => r._id.equals(id));
-  return cards.map((c) => { const l = of(leaves, c.id); return { ...c, subtasks: l ? { total: l.total, ticked: l.ticked } : null, comments: of(comments, c.id)?.n ?? 0, files: of(files, c.id)?.n ?? 0 }; });
+  return cards.map((c) => { const l = of(leaves, c.id); return { ...c, subtasks: l ? { total: l.total, ticked: l.ticked } : null, comments: of(comments, c.id)?.n ?? 0, files: of(files, c.id)?.n ?? 0, reviewSkipped: unreviewed.has(String(c.id)) }; });
 }
 
 /** Actions open to this person on this card right now. */
@@ -132,6 +133,7 @@ taskRoutes.get('/:id', requirePermission('tasks.view'), validate(idParam), async
     blockedBy: waiting && { stageLocked: waiting.stageLocked, tasks: waiting.tasks.map(link) },
     actions: availableActions(req, card, manages), canReassign: manages && Boolean(req.permissions['tasks.reassign']) && !['completed', 'skipped', 'checker_approved'].includes(card.status),
     canEdit: manages && Boolean(req.permissions['tasks.edit']), canTick: card.status === 'in_progress' && String(card.assignee?._id) === String(req.user.employee?._id), canSkipSubtasks: manages && Boolean(req.permissions['tasks.skip']),
+    reviewSkipped: card.status === 'completed' && (await tasks.finishedWithoutReview([id])).has(String(id)),
     isWatching: (card.watchers ?? []).some((w) => w.equals(req.user._id)),
   });
 });

@@ -67,6 +67,7 @@ export function Properties({ definition, selected, change, select, locked }) {
         <h2 className="font-semibold">Stage</h2>
         <Input label="Title" value={s.title} onChange={(title) => set({ title })} disabled={locked} />
         <div className="grid grid-cols-2 gap-3"><Input label="First day" type="number" value={s.dayStart} onChange={(v) => set({ dayStart: v ?? 0 })} disabled={locked} /><Input label="Last day" type="number" value={s.dayEnd} onChange={(v) => set({ dayEnd: v ?? 0 })} disabled={locked} /></div>
+        <p className="text-xs text-subtle">Day 0 is the project’s start date, day 1 the next working day.</p>
         <Input label="Project status during this stage" value={s.projectStatus} onChange={(projectStatus) => set({ projectStatus })} options={optionsOf('onboarding', 'active', 'under_review', 'go_live', 'ongoing')} disabled={locked} />
         {!locked && <div className="flex flex-wrap gap-2 border-t pt-4"><Button size="sm" onClick={() => add((d) => { const key = newKey('W'); return [patchStage(d, s.key, { workstreams: [...s.workstreams, { key, title: 'New workstream' }] }), key]; }, 'stream')}><Plus />Add workstream</Button><Button size="sm" variant="outline" onClick={() => { change((d) => removeStage(d, s.key)); select(null); }}><Trash2 />Delete stage</Button></div>}
       </div>

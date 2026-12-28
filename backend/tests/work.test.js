@@ -2,11 +2,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { deliverMessages, scanDeadlines } from '../src/jobs/jobs.js';
 import { AutomationRun } from '../src/modules/automation/automation.js';
 import { Client } from '../src/modules/clients/client.model.js';
-import { Notification } from '../src/modules/notifications/notification.models.js';
+import { CATEGORIES, CommunicationLog, Notification, NotificationPreference } from '../src/modules/notifications/notification.models.js';
+import { notify } from '../src/modules/notifications/notify.js';
+import { testOutbox } from '../src/services/mailer.js';
 import { Employee, Pod, Position } from '../src/modules/organization/organization.models.js';
 import { Project } from '../src/modules/projects/project.model.js';
 import { generateRecurring, RecurringRule } from '../src/modules/recurring/recurring.js';
 import { REPORTS } from '../src/modules/reports/report.service.js';
+import { loadSeats, resolveRole } from '../src/modules/tasks/allocation.js';
 import { Task, TaskEvent } from '../src/modules/tasks/task.model.js';
 import { Role } from '../src/modules/roles/role.model.js';
 import { User } from '../src/modules/users/user.model.js';
@@ -138,6 +141,23 @@ describe('doing the work', () => {
     expect((await titled('Share meeting summary')).status).toBe('waiting');
     expect(ok(await act(s.pm, card._id, 'bring-back')).status).toBe('ready');
   });
+  it('brings assigned work back to the person who had it', async () => {
+    const card = await titled('Prepare kick-off notes');
+    ok(await act(s.pm, card._id, 'assign'));
+    ok(await act(s.pm, card._id, 'defer', { reason: 'Client away' }));
+    expect(ok(await act(s.pm, card._id, 'bring-back'))).toMatchObject({ status: 'assigned', assignee: String(card.assignee) });
+    ok(await act(s.pm, card._id, 'take-back'));
+  });
+  it('says when the review was skipped, until the task is reopened', async () => {
+    const card = await titled('Prepare kick-off notes');
+    const shown = async () => { const one = ok(await s.pm.get(`/tasks/${card._id}`)), all = ok(await s.pm.get(`/tasks?search=${card.code}`)); return [one.reviewSkipped, all.find((t) => t.id === String(card._id)).reviewSkipped]; };
+    expect(await shown()).toEqual([false, false]);
+    ok(await act(s.pm, card._id, 'complete-external', { reason: 'Done by phone' }));
+    expect(await shown()).toEqual([true, true]);
+    ok(await act(s.pm, card._id, 'reopen', { reason: 'Not finished' }));
+    expect(await shown()).toEqual([false, false]);
+    ok(await act(s.pm, card._id, 'take-back'));
+  });
   it('lets only one of two simultaneous clicks win', async () => {
     const card = await titled('Prepare kick-off notes');
     const results = await Promise.all([act(s.pm, card._id, 'assign'), act(s.pm, card._id, 'assign'), act(s.pm, card._id, 'defer', { reason: 'Twice' })]);
@@ -260,9 +280,26 @@ describe('people', () => {
     expect((await s.hr1.post('/employees/import').send({ csv, commit: true })).status).toBe(409);
     expect(ok(await s.hr1.post('/employees/import').send({ csv: csv.split('\n').slice(0, 2).join('\n'), commit: true })).imported).toBe(1);
   });
+  it('counts a position as filled only when someone holds it', async () => {
+    const shared = ok(await s.admin.get('/pods/overview')).find((p) => p.isShared);
+    expect([shared.filled, shared.vacant]).toEqual([shared.positions.filter((p) => p.holder).length, shared.positions.filter((p) => !p.holder).length]);
+    const seat = await Position.create({ organization: (await Position.findOne().lean()).organization, code: 'ZZ9', title: 'Nobody', department: (await Position.findOne().lean()).department });
+    expect(ok(await s.admin.get('/pods/overview')).find((p) => p.isShared).vacant).toBe(shared.vacant + 1);
+    await seat.deleteOne();
+  });
+  it('treats a position whose pod is gone as shared', async () => {
+    const seat = await Position.findOne({ code: 'CO1' }).lean();
+    const other = await Pod.create({ organization: seat.organization, name: 'Brand new pod' });
+    const find = async () => resolveRole('CO', String(other._id), await loadSeats(seat.organization));
+    try {
+      expect((await find()).problem).toBeTruthy();
+      await Position.updateOne({ _id: seat._id }, { pod: '0123456789abcdef01234567' });
+      expect(await find()).toMatchObject({ via: 'shared', seat: 'CO1' });
+    } finally { await Position.updateOne({ _id: seat._id }, { pod: seat.pod }); await other.deleteOne(); }
+  });
   it('gives, changes and clears a position from the employee form', async () => {
     const [{ department }, first] = [await Position.findOne().lean(), await Position.findOne({ holder: { $ne: null } }).lean()];
-    const seat = async (code) => String((await Position.create({ organization: first.organization, code, title: `Seat ${code}`, department, isOccupied: false }))._id);
+    const seat = async (code) => String((await Position.create({ organization: first.organization, code, title: `Seat ${code}`, department }))._id);
     const [a, b] = [await seat('ZZ1'), await seat('ZZ2')];
     const taken = await s.hr1.post('/employees').send({ name: 'Refused Person', position: String(first._id) });
     expect([taken.status, taken.body.error.details[0].field]).toEqual([422, 'position']);
@@ -272,7 +309,7 @@ describe('people', () => {
     expect((await row()).position.code).toBe('ZZ1');
     ok(await s.hr1.patch(`/employees/${id}`).send({ name: 'Seated Person', position: b, version: (await row()).version }));
     expect((await row()).position.code).toBe('ZZ2');
-    expect(await Position.findById(a).lean()).toMatchObject({ holder: null, isOccupied: false });
+    expect(await Position.findById(a).lean()).toMatchObject({ holder: null });
     ok(await s.hr1.patch(`/employees/${id}`).send({ notes: 'Position not sent' }));
     expect((await row()).position.code).toBe('ZZ2');
     ok(await s.hr1.patch(`/employees/${id}`).send({ position: null }));
@@ -314,6 +351,32 @@ describe('automation, recurring work and messages', () => {
     const pm = await User.findOne({ email: address('pm1') });
     expect(await Notification.countDocuments({ title: /^New task/ })).toBeGreaterThan(0);
     expect(await Notification.countDocuments({ user: pm._id, title: /^New task/ })).toBe(0);
+  });
+  it('emails every kind of notification unless the person turned it off', async () => {
+    const person = await User.findOne({ email: address('gd1') });
+    await User.updateOne({ _id: person._id }, { isDemo: false });
+    const tell = (category) => notify({ organization: person.organization, users: [person._id], category, title: `About ${category}`, link: '/', dedupeKey: `mail-test:${category}` });
+    try {
+      for (const category of Object.keys(CATEGORIES)) await tell(category);
+      const queued = await CommunicationLog.find({ to: person.email }).lean();
+      expect(queued.map((m) => m.subject).sort()).toEqual(Object.keys(CATEGORIES).map((c) => `About ${c}`).sort());
+      await deliverMessages();
+      expect(testOutbox.filter((m) => m.to === person.email && m.subject.startsWith('About '))).toHaveLength(queued.length);
+      expect(await CommunicationLog.countDocuments({ to: person.email, status: 'sent' })).toBe(queued.length);
+      await NotificationPreference.create({ organization: person.organization, user: person._id, email: ['reviews'] });
+      await notify({ organization: person.organization, users: [person._id], category: 'comments', title: 'Not by email', dedupeKey: 'mail-test:off' });
+      expect(await CommunicationLog.countDocuments({ to: person.email })).toBe(queued.length);
+    } finally {
+      await NotificationPreference.deleteOne({ user: person._id });
+      await User.updateOne({ _id: person._id }, { isDemo: true });
+    }
+  });
+  it('does not send mail that waited more than three days', async () => {
+    const { organization } = await User.findOne({ email: address('gd1') });
+    const old = await CommunicationLog.create({ organization, channel: 'email', to: 'old@example.com', subject: 'Old', text: 'x', dedupeKey: 'mail-test:old', nextAttemptAt: new Date(Date.now() - 4 * 86_400_000) });
+    await deliverMessages();
+    expect((await CommunicationLog.findById(old._id)).status).toBe('failed');
+    expect(testOutbox.some((m) => m.to === 'old@example.com')).toBe(false);
   });
   it('does not repeat alerts when the scan runs again', async () => {
     await scanDeadlines(); await drainEvents();

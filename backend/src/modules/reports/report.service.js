@@ -67,7 +67,7 @@ export const REPORTS = {
   hiring: {
     title: 'Hiring requirements', group: 'People', run: async (ctx) => {
       const [load, seats] = await Promise.all([workload(ctx.access.employee, ctx.clock, 10), Position.find({ organization: ctx.organization }).populate('designation pod').populate({ path: 'backupPosition', populate: 'holder' }).lean()]);
-      const vacant = seats.filter((s) => !s.isOccupied).map((s) => ({ need: 'Vacant position', role: s.title, pod: s.pod?.name ?? 'Shared', detail: s.backupPosition?.holder ? `Covered by ${s.backupPosition.holder.name}, at ${load.people.find((p) => s.backupPosition.holder._id.equals(p.id))?.utilization ?? 0}%` : 'Nobody covers it' }));
+      const vacant = seats.filter((s) => !s.holder).map((s) => ({ need: 'Vacant position', role: s.title, pod: s.pod?.name ?? 'Shared', detail: s.backupPosition?.holder ? `Covered by ${s.backupPosition.holder.name}, at ${load.people.find((p) => s.backupPosition.holder._id.equals(p.id))?.utilization ?? 0}%` : 'Nobody covers it' }));
       const over = load.people.filter((p) => p.utilization > 100).map((p) => ({ need: 'Over capacity', role: p.designation, pod: p.pod ?? 'Shared', detail: `${p.name} is at ${p.utilization}%` }));
       return { note: 'Vacant positions, and people with more work than time in the next 10 working days.', columns: [col('need', 'Need'), col('role', 'Position'), col('pod', 'Pod'), col('detail', 'Detail')], rows: [...vacant, ...over] };
     },

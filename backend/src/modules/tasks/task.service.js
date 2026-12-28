@@ -5,7 +5,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js
 import { Organization } from '../organization/organization.models.js';
 import { Project } from '../projects/project.model.js';
 import { allocationProblem } from './allocation.js';
-import { ACTIONS, checklist, downstream, evaluate } from './engine.js';
+import { ACTIONS, blockers, checklist, downstream, evaluate } from './engine.js';
 import { Submission, Task, TaskEvent } from './task.model.js';
 
 const cardFields = 'status stage dependsOn title code assignee checker kind dueDate order';
@@ -89,6 +89,23 @@ export async function assertManages(req, projectId, permission) {
   if (['archived', 'cancelled'].includes(found.status)) throw conflict('This project is closed.');
 }
 
+/** Ids, as text, of the given finished cards that were recorded as done elsewhere, so nobody checked them. */
+export async function finishedWithoutReview(ids) {
+  const last = await TaskEvent.aggregate([{ $match: { task: { $in: ids }, type: { $in: ['complete', 'complete_external'] } } }, { $sort: { at: 1 } }, { $group: { _id: '$task', type: { $last: '$type' } } }]);
+  return new Set(last.filter((e) => e.type === 'complete_external').map((e) => String(e._id)));
+}
+
+/** Work that was assigned when it was put off goes back to that person, unless they or the task are no longer able to start. */
+async function wasAssigned(task, session) {
+  const put = await TaskEvent.findOne({ task: task._id, type: 'defer' }).sort('-at').session(session).lean();
+  if (put?.from !== 'assigned' || (await allocationProblem(task.organization, task.assignee, task.checker))) return false;
+  if (task.kind === 'recurring') return true;
+  const project = await Project.findById(task.project).session(session).lean();
+  const { requireStageSignOff } = await Organization.findById(task.organization).session(session).lean();
+  const waits = blockers(task, await workflowCards(task.project, session), project.stages, { requireSignOff: requireStageSignOff });
+  return !waits.stageLocked && !waits.tasks.length;
+}
+
 const actor = (req) => ({ actor: req.user, automated: req.automated });
 
 export function perform(req, id, action, input = {}) {
@@ -109,6 +126,7 @@ export function perform(req, id, action, input = {}) {
       cardOnly.assignedBy = req.user._id;
       if (input.dueDate) values.dueDate = input.dueDate;
     }
+    if (action === 'bring_back' && (await wasAssigned(task, session))) { values.status = 'assigned'; details.to = 'assigned'; }
     if (action === 'start' && !task.startedAt) cardOnly.startedAt = now;
     if (action === 'submit') {
       const leaves = await Task.find({ card: task._id, isLeaf: true }).session(session).lean();

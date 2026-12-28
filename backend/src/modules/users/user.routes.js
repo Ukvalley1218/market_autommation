@@ -8,6 +8,7 @@ import { audit } from '../audit/audit.js';
 import { revokeSessions, sendAccountLink } from '../auth/auth.service.js';
 import { covers, mergeGrants } from '../permissions/permission.service.js';
 import { Role } from '../roles/role.model.js';
+import { mailProblem } from '../../services/mailer.js';
 import { dropUser } from '../../services/realtime.js';
 import { Employee } from '../organization/organization.models.js';
 import { User } from './user.model.js';
@@ -65,8 +66,10 @@ userRoutes.post('/', requirePermission('users.create'), validate({
   if (await User.exists({ email })) throw conflict('A user with this email already exists.');
   const user = await User.create({ organization: req.user.organization, name, email, roles: roles.map((r) => r._id), employee: employee ?? undefined });
   await audit(req, { action: 'user.invited', module: 'users', recordId: user._id, after: { name, email, roles: roles.map((r) => r.key) } });
-  await sendAccountLink(user, 'activate');
-  created(res, { id: user._id });
+  // The account exists either way; the invitation can be sent again from the list.
+  let mailError = null;
+  try { await sendAccountLink(user, 'activate'); } catch (err) { mailError = mailProblem(err).message; }
+  created(res, { id: user._id, mailError });
 });
 
 /** The target user, provided the caller is not acting on themselves or on someone with wider access. */
@@ -94,7 +97,7 @@ userRoutes.patch('/:id', requirePermission('users.edit'), validate({ params: z.o
 
 userRoutes.post('/:id/resend-invitation', ...onTarget, async (req, res) => {
   if (req.target.status !== 'invited') throw conflict('This account is already activated.');
-  await sendAccountLink(req.target, 'activate');
+  try { await sendAccountLink(req.target, 'activate'); } catch (err) { throw mailProblem(err); }
   await audit(req, { action: 'user.invitation_resent', module: 'users', recordId: req.target._id });
   ok(res, { sent: true });
 });

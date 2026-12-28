@@ -562,7 +562,6 @@ Collection `positions`. Has `createdAt` and `updatedAt`.
 | `department` | id of Department | required |
 | `pod` | id of Pod |  |
 | `holder` | id of Employee |  |
-| `isOccupied` | boolean |  |
 | `backupPosition` | id of Position |  |
 
 Indexes:

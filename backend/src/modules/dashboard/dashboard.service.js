@@ -132,7 +132,7 @@ export async function getDashboard(context) {
     Task.find(queryFor('blockedTasks', access, time)).sort('plannedStartDate').limit(5).populate('project').populate('assignee').lean(),
     recentActivity(access),
     can('meetings.view') ? Meeting.find({ $and: [access.meeting], status: 'scheduled', startsAt: { $gte: now } }).sort('startsAt').limit(5).populate('project').lean() : [],
-    can('pods.view') ? Position.find({ organization: user.organization, isOccupied: false }).sort('code').populate('pod').populate({ path: 'backupPosition', populate: 'holder' }).lean() : [],
+    can('pods.view') ? Position.find({ organization: user.organization, holder: null }).sort('code').populate('pod').populate({ path: 'backupPosition', populate: 'holder' }).lean() : [],
     Pod.find({ organization: user.organization, isActive: true }).sort('name').lean(),
     calendar(access, time, can('meetings.view')),
     Task.exists({ organization: user.organization, isDemo: true }),

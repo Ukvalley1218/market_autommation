@@ -241,3 +241,42 @@ test('office work: leave, rules, recurring tasks, roles, settings and reports', 
   await page.getByRole('option', { name: /Showroom digital launch/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Showroom digital launch' })).toBeVisible();
 });
+
+test('the wizard offers to create a pod when there is none', async ({ browser }) => {
+  const page = await as(browser, admin);
+  // Looks as if no pod exists until one is created here.
+  let made = false;
+  await page.route(/\/api\/v1\/pods(\?|$)/, async (route) => {
+    if (route.request().method() === 'POST') { made = true; return route.continue(); }
+    return made ? route.continue() : route.fulfill({ json: { data: [], meta: { page: 1, pageSize: 100, total: 0 } } });
+  });
+  await page.goto('/projects/new');
+  const main = page.locator('main');
+  const next = () => page.getByRole('button', { name: 'Continue' }).click();
+  await expect(main.getByRole('combobox', { name: 'Client' }).locator('option').nth(1)).toBeAttached();
+  await main.getByRole('combobox', { name: 'Client' }).selectOption({ index: 1 }); await next();
+  await page.getByLabel('Project name').fill('E2E no pod'); await next();
+  await pick(main, 'Workflow', 'Sample'); await next();
+  await next();
+  await page.getByRole('button', { name: 'Create a pod' }).click();
+  const name = `E2E Pod ${stamp}`;
+  await page.getByRole('dialog').getByLabel('Name').fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create pod' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(main.getByRole('combobox', { name: 'Pod' }).locator('option:checked')).toHaveText(name);
+  await expect(page.getByText('There is no pod yet')).toBeHidden();
+});
+
+test('an invitation that could not be emailed closes the form and says so', async ({ browser }) => {
+  const page = await as(browser, admin);
+  await page.route(/\/api\/v1\/users$/, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 201, json: { data: { id: '0123456789abcdef01234567', mailError: 'The email was not sent: the mail server did not answer.' } } }) : route.continue()));
+  await page.goto('/users');
+  await page.getByRole('button', { name: /Invite/ }).first().click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Name').fill('E2E Mail');
+  await form.getByLabel('Work email').fill('e2e-mail@example.com');
+  await form.getByRole('checkbox').first().check();
+  await form.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('The account was created. The email was not sent', { exact: false })).toBeVisible();
+  await expect(form).toBeHidden();
+});

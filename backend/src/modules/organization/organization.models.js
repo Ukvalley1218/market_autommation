@@ -107,9 +107,8 @@ const positionSchema = new mongoose.Schema({
   department: { type: ObjectId, ref: 'Department', required: true },
   /** Null for shared positions. */
   pod: { type: ObjectId, ref: 'Pod', default: null },
+  /** Null while the position is vacant (BR-015 resolves it to its backup). */
   holder: { type: ObjectId, ref: 'Employee', default: null },
-  /** False when the seat is planned but not filled (BR-015 resolves it to its backup). */
-  isOccupied: { type: Boolean, default: true },
   backupPosition: { type: ObjectId, ref: 'Position', default: null },
 }, { timestamps: true });
 positionSchema.index({ organization: 1, code: 1 }, { unique: true });

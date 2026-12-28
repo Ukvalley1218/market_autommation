@@ -31,5 +31,9 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "^4.0.7",
+    "@vercel/schedules": "^0.1.0"
+  }
 }

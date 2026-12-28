@@ -1,17 +1,18 @@
 import { Check, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { SectionCard } from '@/components/cards/Card';
 import { QueryView } from '@/components/feedback/QueryView';
 import { EmptyState } from '@/components/feedback/States';
+import { FormModal } from '@/components/forms/FormModal';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Details } from '@/components/ui/Controls';
 import { Checkbox, Field, FormError, inputClass } from '@/components/ui/Field';
 import { useGet, useOptions, usePeople, useSend } from '@/hooks/useData';
 import { useTitle } from '@/hooks/useTitle';
-import { useUser } from '@/stores/auth';
+import { useCan, useUser } from '@/stores/auth';
 import { cn } from '@/utils/cn';
 import { day, number, plural } from '@/utils/format';
 import { PRIORITIES } from '@/utils/status';
@@ -52,7 +53,10 @@ export default function ProjectWizard() {
   const clients = useOptions('/clients', (c) => c.companyName);
   const templates = useOptions('/projects/options/templates', undefined, {});
   const services = useGet(form.template && `/projects/options/services/${form.template}`);
-  const pods = useOptions('/pods');
+  const can = useCan();
+  const podList = useGet('/pods', { pageSize: 100 });
+  const pods = (podList.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.name }));
+  const [addingPod, setAddingPod] = useState(false);
   const managers = useManagers();
   const { options: people } = usePeople();
   const chosen = form.services ?? services.data ?? [];
@@ -91,9 +95,11 @@ export default function ProjectWizard() {
     () => <div className="space-y-4"><Field label="Project name" value={form.name} onChange={(e) => set({ name: e.target.value })} /><label className="block"><span className="mb-1.5 block text-[13px] font-medium">Description (optional)</span><textarea rows={4} className={cn(inputClass, 'h-auto py-2.5')} value={form.description} onChange={(e) => set({ description: e.target.value })} /></label><Choice label="Priority" value={form.priority} onChange={(priority) => set({ priority })} options={PRIORITIES} /></div>,
     () => (templates.length ? <Choice label="Workflow" value={form.template} onChange={(template) => set({ template, services: null, overrides: {} })} options={templates} hint="The project keeps its own copy, so later changes to the workflow do not affect it." /> : <EmptyState title="No workflow is available">Publish a workflow template first.</EmptyState>),
     () => <QueryView query={services}>{(list) => (list.length ? <fieldset><legend className="mb-2 text-[13px] text-subtle">Work for services you leave out is not created.</legend>{list.map((s) => <Checkbox key={s} label={s} checked={chosen.includes(s)} onChange={(e) => set({ services: e.target.checked ? [...chosen, s] : chosen.filter((x) => x !== s) })} />)}</fieldset> : <p>This workflow has no optional services. Every project gets all its tasks.</p>)}</QueryView>,
-    () => <div className="grid gap-4 sm:grid-cols-2"><Choice label="Project manager" value={form.projectManager} onChange={(projectManager) => set({ projectManager })} options={managers} hint="Owns the project from start to finish." /><Choice label="Pod" value={form.pod} onChange={(pod) => set({ pod, overrides: {} })} options={pods} hint="Its people do the work." /></div>,
+    () => <div className="space-y-4"><div className="grid gap-4 sm:grid-cols-2"><Choice label="Project manager" value={form.projectManager} onChange={(projectManager) => set({ projectManager })} options={managers} hint="Owns the project from start to finish." /><Choice label="Pod" value={form.pod} onChange={(pod) => set({ pod, overrides: {} })} options={pods} hint="Its people do the work." /></div>
+      {podList.isSuccess && !pods.length && <div className="rounded-control border bg-hover p-3"><p className="font-medium">There is no pod yet</p><p className="mt-0.5 text-[13px]">{can('pods.create') ? 'Every project belongs to a pod. Create one here and carry on; people in shared positions can work for it right away.' : 'Every project belongs to a pod. Ask an administrator to create one. What you filled in stays here.'}</p>{can('pods.create') && <Button size="sm" className="mt-2" onClick={() => setAddingPod(true)}>Create a pod</Button>}</div>}
+      {people.length > 0 && !managers.length && <p className="rounded-control border bg-hover p-3 text-[13px]">Nobody holds a Project Manager position yet. Choose someone for one in <Link to="/pods" className="font-medium underline">Team pods</Link>. What you filled in stays here.</p>}</div>,
     () => <div className="grid gap-4 sm:grid-cols-2"><Field label="Start date" type="date" value={form.startDate} onChange={(e) => set({ startDate: e.target.value })} hint="Moves to the next working day if it falls on a day off." /><Field label="Completion date (optional)" type="date" value={form.expectedCompletionDate} onChange={(e) => set({ expectedCompletionDate: e.target.value })} hint="Left empty, it follows the workflow." /></div>,
-    () => <QueryView query={preview}>{(p) => <><p className="mb-3">{plural(p.summary.stages, 'stage')}, {plural(p.summary.cards, 'task')} and {plural(p.summary.activities, 'activity', 'activities')} will be created.</p><ol className="space-y-2">{p.stages.map((s, i) => <li key={s.key} className="flex items-center gap-3 rounded-[14px] border p-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary-text">{i + 1}</span><div className="min-w-0 flex-1"><p className="font-medium">{s.title}</p><p className="text-[13px] text-subtle">{plural(s.workstreams, 'workstream')}, {plural(s.activities, 'activity', 'activities')}</p></div><span className="text-right text-[13px]">{day(s.startsOn)}{s.endsOn !== s.startsOn && ` – ${day(s.endsOn)}`}</span></li>)}</ol></>}</QueryView>,
+    () => <QueryView query={preview}>{(p) => <><p className="mb-3">{plural(p.summary.stages, 'stage')}, {plural(p.summary.cards, 'task')} and {plural(p.summary.activities, 'activity', 'activities')} will be created. Dates count working days from the start date, as set in the workflow.</p><ol className="space-y-2">{p.stages.map((s, i) => <li key={s.key} className="flex items-center gap-3 rounded-[14px] border p-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary-text">{i + 1}</span><div className="min-w-0 flex-1"><p className="font-medium">{s.title}</p><p className="text-[13px] text-subtle">{plural(s.workstreams, 'workstream')}, {plural(s.activities, 'activity', 'activities')}</p></div><span className="text-right text-[13px]">{day(s.startsOn)}{s.endsOn !== s.startsOn && ` – ${day(s.endsOn)}`}</span></li>)}</ol></>}</QueryView>,
     () => <QueryView query={preview}>{(p) => <><p className="mb-1 text-[13px] text-subtle">People come from the pod’s positions. Change anyone you like.</p>{allocations(p.allocations)}</>}</QueryView>,
     () => <QueryView query={preview}>{(p) => {
       const open = p.allocations.filter((a) => a.doer.problem || a.checker.problem), warnings = p.allocations.flatMap((a) => [a.doer.warning, a.checker.warning]).filter((w, i, all) => w && all.indexOf(w) === i);
@@ -114,6 +120,7 @@ export default function ProjectWizard() {
           <div className="mt-6 flex justify-between gap-2 border-t pt-4"><Button variant="outline" disabled={!step} onClick={() => { setError(null); setStep(step - 1); }}>Back</Button>{step < 9 ? <Button onClick={next} disabled={step >= 6 && preview.isPending}>Continue</Button> : <Button busy={busy} onClick={create}>Create project</Button>}</div>
         </SectionCard>
       </div>
+      <FormModal open={addingPod} onClose={() => setAddingPod(false)} title="Create a pod" fields={[{ name: 'name', label: 'Name', required: true, wide: true }, { name: 'description', label: 'Description', type: 'textarea', rows: 2 }]} submitLabel="Create pod" success="Pod created" onSubmit={async (v) => { const pod = await run('/pods', v); set({ pod: pod.id, overrides: {} }); }} />
     </>
   );
 }

@@ -13,9 +13,10 @@ function InviteForm({ onDone }) {
   const roles = useQuery({ queryKey: ['roles', 'assignable'], queryFn: () => request('/roles/assignable') });
   const form = useApiForm(inviteSchema, { name: '', email: '', roleIds: [] });
   const invite = async (values) => {
-    await request('/users', { method: 'POST', body: values });
+    const { data } = await request('/users', { method: 'POST', body: values });
     client.invalidateQueries({ queryKey: ['users'] });
-    toast.success(`Invitation sent to ${values.email}`);
+    if (data.mailError) toast.error(`The account was created. ${data.mailError} Use “Resend invitation” once email works.`, { duration: 12_000 });
+    else toast.success(`Invitation sent to ${values.email}`);
     onDone();
   };
   return (

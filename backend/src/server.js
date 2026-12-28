@@ -7,6 +7,7 @@ import { identify } from './middleware/auth.js';
 import { Project } from './modules/projects/project.model.js';
 import { accessFor } from './services/access.js';
 import { drainEvents } from './services/events.js';
+import { canSendMail } from './services/mailer.js';
 import { startRealtime } from './services/realtime.js';
 
 try {
@@ -19,6 +20,7 @@ try {
 const server = createApp().listen(env.PORT, (err) => {
   if (err) { logger.fatal({ err }, 'Could not start'); process.exit(1); }
   logger.info(`API listening on http://localhost:${env.PORT}`);
+  if (!canSendMail()) logger.warn('No email will be sent: SMTP_HOST is blank. Invitation and reset links are saved in backend/.dev-mail.');
 });
 
 const stopRealtime = startRealtime(server, {

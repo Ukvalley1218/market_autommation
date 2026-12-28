@@ -2,8 +2,8 @@ import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { accessFor, orgClock } from '../services/access.js';
-import { publish } from '../services/events.js';
-import { sendMail } from '../services/mailer.js';
+import { drainEvents, publish } from '../services/events.js';
+import { canSendMail, sendMail } from '../services/mailer.js';
 import { storage } from '../services/storage.js';
 import { addDays, atHour, startOfDay, weekday } from '../utils/time.js';
 import { Client } from '../modules/clients/client.model.js';
@@ -25,12 +25,17 @@ const Mark = mongoose.model('ScanMark', new mongoose.Schema({ key: { type: Strin
 async function firstTime(key) { try { await Mark.create({ key }); return true; } catch (err) { if (err.code === 11000) return false; throw err; } }
 
 const MAX_ATTEMPTS = 5;
+const STALE_MS = 3 * 86_400_000;
 /** Sends queued messages. Each is claimed before sending, so two workers never send the same one. */
 export async function deliverMessages() {
   // A message left in "sending" by a stopped process is retried after ten minutes.
   await CommunicationLog.updateMany({ status: 'sending', updatedAt: { $lt: new Date(Date.now() - 600_000) } }, { status: 'queued' });
+  // After a long time without a mail server, old reminders are not sent all at once. They can still be sent again by hand.
+  await CommunicationLog.updateMany({ status: 'queued', nextAttemptAt: { $lt: new Date(Date.now() - STALE_MS) } }, { status: 'failed', error: 'Not sent within three days.' });
+  // Without a mail server, email stays queued for a process that has one and shares this database.
+  const channels = canSendMail() ? {} : { channel: { $ne: 'email' } };
   for (let i = 0; i < 100; i += 1) {
-    const message = await CommunicationLog.findOneAndUpdate({ status: 'queued', nextAttemptAt: { $lte: new Date() } }, { status: 'sending', $inc: { attempts: 1 } }, { sort: 'nextAttemptAt', returnDocument: 'after' });
+    const message = await CommunicationLog.findOneAndUpdate({ status: 'queued', nextAttemptAt: { $lte: new Date() }, ...channels }, { status: 'sending', $inc: { attempts: 1 } }, { sort: 'nextAttemptAt', returnDocument: 'after' });
     if (!message) return i;
     try {
       if (message.channel === 'email') await sendMail({ to: message.to, subject: message.subject, text: message.text });
@@ -154,6 +159,13 @@ async function runOnce(name) {
   let lastError = null;
   try { await JOBS[name].run(); } catch (err) { lastError = err.message; logger.error({ err, job: name }, 'Job failed'); }
   await Lease.updateOne({ _id: name }, { until: new Date(), lastRunAt: now, lastError, ms: Date.now() - now });
+}
+
+/** Runs every job once, for hosting without a long-running process. Messages go last, so they include what the other jobs queued. */
+export async function runAllJobs() {
+  for (const name of Object.keys(JOBS)) if (name !== 'deliver-messages') await runOnce(name);
+  await drainEvents();
+  await runOnce('deliver-messages');
 }
 
 /** Starts the schedule: BullMQ when REDIS_URL is set, otherwise timers in this process. Returns a stop function. */

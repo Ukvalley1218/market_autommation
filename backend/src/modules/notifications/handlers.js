@@ -34,6 +34,7 @@ onEvent(async (event) => {
       case 'task.approve': return send([...doer, ...manager], 'reviews', `Approved: ${task.title}`, where, link);
       case 'task.request_changes': return send(doer, 'reviews', `Changes requested: ${task.title}`, reason, link);
       case 'task.take_back': return send(doer, 'assignments', `Taken back: ${task.title}`, where, link);
+      case 'task.bring_back': return send(event.to === 'assigned' ? doer : task.watchers ?? [], 'assignments', `Brought back: ${task.title}`, where, link);
       case 'task.reopen': return send([...doer, ...checker], 'assignments', `Reopened: ${task.title}`, reason, link);
       case 'task.comment': {
         const mentioned = event.mentions ?? [];

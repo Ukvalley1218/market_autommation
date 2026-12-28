@@ -28,7 +28,7 @@ const isLate = (t) => t.dueDate && new Date(t.dueDate) < new Date() && !['comple
 export const taskColumns = (zone, mine) => [
   col('title', 'Task', (t) => linkCell(`/tasks/${t.id}`, t.title, `${t.code} · ${t.project?.name ?? ''}`), true),
   ...(mine ? [] : [col('assignee', 'Done by', (t) => t.assignee?.name ?? <span className="text-subtle">No one</span>)]),
-  col('checker', 'Checked by', (t) => t.checker?.name ?? <span className="text-subtle">No one</span>),
+  col('checker', 'Checked by', (t) => (t.reviewSkipped ? <span className="text-subtle">Review skipped</span> : t.checker?.name ?? <span className="text-subtle">No one</span>)),
   col('status', 'Status', (t) => <StatusBadge status={t.status} />),
   col('priority', 'Priority', (t) => <StatusBadge status={t.priority} />),
   col('dueDate', 'Due', (t) => (t.dueDate ? <span className={cn('whitespace-nowrap', isLate(t) && 'font-medium text-danger-text')}>{shortDate(t.dueDate, zone)}{isLate(t) && ', overdue'}</span> : '')),

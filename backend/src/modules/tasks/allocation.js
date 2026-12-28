@@ -1,6 +1,11 @@
-import { Employee, Position } from '../organization/organization.models.js';
+import { Employee, Pod, Position } from '../organization/organization.models.js';
 
-export const loadSeats = (organization) => Position.find({ organization }).populate('designation').populate('holder').lean();
+/** Every position with its holder. One whose pod no longer exists counts as shared, as the Team Pods page shows it. */
+export async function loadSeats(organization) {
+  const [seats, pods] = await Promise.all([Position.find({ organization }).sort('code').populate('designation').populate('holder').lean(), Pod.find({ organization }).distinct('_id')]);
+  const known = new Set(pods.map(String));
+  return seats.map((s) => (s.pod && !known.has(String(s.pod)) ? { ...s, pod: null } : s));
+}
 
 /**
  * Finds the person for a role: their pod's seat, then a shared seat, following vacant seats to their backup (BR-015).
