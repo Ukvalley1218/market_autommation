@@ -78,6 +78,23 @@ describe('creating a project', () => {
     const preview = ok(await s.pm.post('/projects/preview').send({ ...s.plan, services: [] }));
     expect(preview.summary.cards).toBeLessThan(await Task.countDocuments({ project: s.project, isCard: true }));
   });
+  it('creates a project for people picked directly, without a pod', async () => {
+    const { pod: _planPod, ...plan } = s.plan;
+    const { pod: _inputPod, ...input } = s.input;
+    const usual = ok(await s.pm.post('/projects/preview').send(plan)).allocations;
+    // Someone who holds the same role as the usual doer, so picking them changes who is chosen.
+    const seats = await loadSeats((await Project.findById(s.project)).organization);
+    const [role, picked] = usual.flatMap((a) => seats.filter((x) => x.designation?.key === a.executionRole && x.holder && String(x.holder._id) !== String(a.doer.employee.id)).map((x) => [a.executionRole, x.holder]))[0];
+    const preview = ok(await s.pm.post('/projects/preview').send({ ...plan, members: [String(picked._id)] }));
+    expect(preview.allocations.find((a) => a.executionRole === role).doer).toMatchObject({ employee: { id: String(picked._id) }, via: 'member' });
+    const { id } = ok(await s.pm.post('/projects').send({ ...input, members: [String(picked._id)], idempotencyKey: 'key-no-pod-1' }), 201);
+    const project = await Project.findById(id).lean();
+    expect(project.pod).toBeUndefined();
+    expect(project.members.map(String)).toEqual([String(picked._id)]);
+    expect(await Task.countDocuments({ project: id, assignee: picked._id })).toBeGreaterThan(0);
+    await Task.deleteMany({ project: id });
+    await Project.deleteOne({ _id: id });
+  });
   it('does not let one project manager create projects for another', async () => {
     expect((await s.pm2.post('/projects').send({ ...s.input, idempotencyKey: 'key-87654321' })).status).toBe(409);
   });

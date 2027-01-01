@@ -30,7 +30,7 @@ export const REPORTS = {
   projects: {
     title: 'Project progress', group: 'Projects', run: async (ctx) => ({
       note: 'Completion counts finished activities. Cleared also counts skipped ones. Planned is the share of the schedule that has passed.',
-      columns: [col('name', 'Project'), col('client', 'Client'), col('manager', 'Project manager'), col('pod', 'Pod'), col('status', 'Status', 'status'), col('health', 'Health', 'status'), col('completion', 'Completion', 'percent'), col('clearance', 'Cleared', 'percent'), col('planned', 'Planned', 'percent'), col('overdue', 'Overdue', 'number'), col('dueDate', 'Due', 'date')],
+      columns: [col('name', 'Project'), col('client', 'Client'), col('manager', 'Project manager'), /* PODS OFF: col('pod', 'Pod'), */ col('status', 'Status', 'status'), col('health', 'Health', 'status'), col('completion', 'Completion', 'percent'), col('clearance', 'Cleared', 'percent'), col('planned', 'Planned', 'percent'), col('overdue', 'Overdue', 'number'), col('dueDate', 'Due', 'date')],
       rows: (await projectsIn(ctx)).map((p) => ({ ...p, link: `/projects/${p.id}`, team: undefined, stage: undefined })), chart: { label: 'name', value: 'completion', title: 'Completion', unit: '%' },
     }),
   },
@@ -40,13 +40,14 @@ export const REPORTS = {
       return { note: 'Completion combines the activities of all projects of a client.', columns: [col('client', 'Client'), col('projects', 'Projects', 'number'), col('active', 'Open', 'number'), col('completed', 'Completed', 'number'), col('completion', 'Completion', 'percent'), col('overdue', 'Overdue tasks', 'number')], rows, chart: { label: 'client', value: 'completion', title: 'Completion', unit: '%' } };
     },
   },
-  pods: {
-    title: 'Pod performance', group: 'People', run: async (ctx) => {
-      const [projects, load] = await Promise.all([projectsIn(ctx), workload(ctx.access.employee, ctx.clock)]);
-      const rows = groupBy(projects, (p) => p.pod).map(([pod, list]) => { const people = load.people.filter((x) => x.pod === pod && x.capacity); const sum = (k) => people.reduce((a, x) => a + x[k], 0); return { pod, projects: list.length, completion: percent(list.reduce((a, p) => a + p.completed, 0), list.reduce((a, p) => a + p.total, 0)), overdue: list.reduce((a, p) => a + p.overdue, 0), utilization: sum('capacity') ? percent(sum('planned'), sum('capacity')) : null }; });
-      return { note: 'Utilization is estimated effort against capacity for the next 5 working days.', columns: [col('pod', 'Pod'), col('projects', 'Projects', 'number'), col('completion', 'Completion', 'percent'), col('utilization', 'Utilization', 'percent'), col('overdue', 'Overdue tasks', 'number')], rows, chart: { label: 'pod', value: 'completion', title: 'Completion', unit: '%' } };
-    },
-  },
+  // PODS OFF: restore this report when pods are enabled.
+  // pods: {
+  //   title: 'Pod performance', group: 'People', run: async (ctx) => {
+  //     const [projects, load] = await Promise.all([projectsIn(ctx), workload(ctx.access.employee, ctx.clock)]);
+  //     const rows = groupBy(projects, (p) => p.pod).map(([pod, list]) => { const people = load.people.filter((x) => x.pod === pod && x.capacity); const sum = (k) => people.reduce((a, x) => a + x[k], 0); return { pod, projects: list.length, completion: percent(list.reduce((a, p) => a + p.completed, 0), list.reduce((a, p) => a + p.total, 0)), overdue: list.reduce((a, p) => a + p.overdue, 0), utilization: sum('capacity') ? percent(sum('planned'), sum('capacity')) : null }; });
+  //     return { note: 'Utilization is estimated effort against capacity for the next 5 working days.', columns: [col('pod', 'Pod'), col('projects', 'Projects', 'number'), col('completion', 'Completion', 'percent'), col('utilization', 'Utilization', 'percent'), col('overdue', 'Overdue tasks', 'number')], rows, chart: { label: 'pod', value: 'completion', title: 'Completion', unit: '%' } };
+  //   },
+  // },
   employees: {
     title: 'Employee task performance', group: 'People', run: async (ctx) => {
       const [done, decided] = await Promise.all([Task.find({ $and: [cardFilter(ctx), { status: 'completed' }, within('completedAt', ctx.filters)] }).populate('assignee', 'name').lean(), reviews(ctx)]);

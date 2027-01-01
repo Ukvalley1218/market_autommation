@@ -10,7 +10,10 @@ const projectSchema = new mongoose.Schema({
   name: { type: String, required: true },
   client: { type: ObjectId, ref: 'Client', required: true },
   projectManager: { type: ObjectId, ref: 'Employee', required: true },
-  pod: { type: ObjectId, ref: 'Pod', required: true },
+  /** Optional while pods are switched off (search PODS OFF). */
+  pod: { type: ObjectId, ref: 'Pod' },
+  /** People picked for the project when it was created. */
+  members: [{ type: ObjectId, ref: 'Employee' }],
   status: { type: String, enum: PROJECT_STATUSES, default: 'draft' },
   priority: { type: String, enum: ['low', 'medium', 'high', 'urgent'], default: 'medium' },
   startDate: Date,

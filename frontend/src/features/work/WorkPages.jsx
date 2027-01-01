@@ -130,12 +130,12 @@ export function CalendarPage() {
   const can = useCan();
   const { options } = usePeople();
   const projects = useOptions(can('projects.view') ? '/projects' : null);
-  const pods = useOptions(can('pods.view') ? '/pods' : null);
+  // PODS OFF: const pods = useOptions(can('pods.view') ? '/pods' : null);
   return (
     <>
       <PageHeader title="Calendar" description="Deadlines, meetings, milestones and time off" actions={<>
         <FilterSelect label="Projects" value={params.project} onChange={(project) => set({ project })} options={projects} />
-        {can('pods.view') && <FilterSelect label="Pods" value={params.pod} onChange={(pod) => set({ pod })} options={pods} />}
+        {/* PODS OFF: {can('pods.view') && <FilterSelect label="Pods" value={params.pod} onChange={(pod) => set({ pod })} options={pods} />} */}
         {can('employees.view') && <FilterSelect label="People" value={params.employee} onChange={(employee) => set({ employee })} options={options} />}
       </>} />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" />}><CalendarView filters={{ project: params.project, pod: params.pod, employee: params.employee }} /></Suspense>

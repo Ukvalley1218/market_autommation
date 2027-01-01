@@ -41,7 +41,7 @@ export function ReportView({ reportKey, title, back }) {
   const query = useGet(`/reports/${reportKey}`, filters, { placeholderData: undefined });
   useTitle(query.data?.title ?? title ?? 'Report');
   const zone = useBasics()?.timeZone;
-  const projects = useOptions(can('projects.view') ? '/projects' : null), clients = useOptions(can('clients.view') ? '/clients' : null, (c) => c.companyName), pods = useOptions(can('pods.view') ? '/pods' : null);
+  const projects = useOptions(can('projects.view') ? '/projects' : null), clients = useOptions(can('clients.view') ? '/clients' : null, (c) => c.companyName); // PODS OFF: pods = useOptions(can('pods.view') ? '/pods' : null)
   const { options: people } = usePeople();
   const show = (value, type) => (value == null ? '' : type === 'percent' ? `${value}%` : type === 'number' ? number(value) : type === 'date' ? shortDate(value, zone) : type === 'datetime' ? dateTime(value, zone) : type === 'status' ? <StatusBadge status={value} /> : value);
   const rows = useMemo(() => {
@@ -57,7 +57,7 @@ export function ReportView({ reportKey, title, back }) {
       <div className="mb-4 flex flex-wrap items-end gap-2 print:hidden">
         {[['from', 'From'], ['to', 'To']].map(([k, label]) => <label key={k} className="text-xs text-on-canvas">{label}<input type="date" value={filters[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} className={cn(inputClass, 'block h-10 w-40')} /></label>)}
         {projects.length > 0 && <FilterSelect label="Projects" value={filters.project} onChange={(project) => set({ project })} options={projects} />}
-        {clients.length > 0 && <FilterSelect label="Clients" value={filters.client} onChange={(client) => set({ client })} options={clients} />}{pods.length > 0 && <FilterSelect label="Pods" value={filters.pod} onChange={(pod) => set({ pod })} options={pods} />}
+        {clients.length > 0 && <FilterSelect label="Clients" value={filters.client} onChange={(client) => set({ client })} options={clients} />}{/* PODS OFF: {pods.length > 0 && <FilterSelect label="Pods" value={filters.pod} onChange={(pod) => set({ pod })} options={pods} />} */}
         <FilterSelect label="People" value={filters.assignee} onChange={(assignee) => set({ assignee })} options={people} /><FilterSelect label="Statuses" value={filters.status} onChange={(status) => set({ status })} options={optionsOf(...TASK_STATUSES)} />
         {Object.keys(filters).length > 0 && <Button variant="ghost" onClick={() => set(Object.fromEntries(Object.keys(filters).map((k) => [k, ''])))}>Clear</Button>}
       </div>

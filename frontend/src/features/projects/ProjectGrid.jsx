@@ -10,7 +10,7 @@ import { col, linkCell } from '@/components/tables/ResourcePage';
 import { Button } from '@/components/ui/Button';
 import { FilterSelect, SearchInput, ViewSwitch } from '@/components/ui/Controls';
 import { ProgressBar, Skeleton, StatusBadge } from '@/components/ui/Display';
-import { useBasics, useGet, useListParams, useOptions } from '@/hooks/useData';
+import { useBasics, useGet, useListParams } from '@/hooks/useData';
 import { useTitle } from '@/hooks/useTitle';
 import { useCan } from '@/stores/auth';
 import { shortDate } from '@/utils/format';
@@ -48,7 +48,7 @@ export function ProjectGrid({ filter = {} }) {
   const [params, set] = useListParams({ view: 'grid', sort: 'expectedCompletionDate' });
   const can = useCan();
   const zone = useBasics()?.timeZone;
-  const pods = useOptions(can('pods.view') ? '/pods' : null);
+  // PODS OFF: const pods = useOptions(can('pods.view') ? '/pods' : null);
   const all = ['board', 'timeline'].includes(params.view);
   const query = useGet(params.view === 'calendar' ? null : '/projects', { ...filter, search: params.search, status: params.status, pod: params.pod, priority: params.priority, sort: params.sort, ...(all ? { pageSize: 100 } : { page: params.page, pageSize: params.view === 'grid' ? 12 : 20 }) });
   const rows = query.data ?? [];
@@ -57,7 +57,7 @@ export function ProjectGrid({ filter = {} }) {
     if (query.isError) return <Card><ErrorState error={query.error} onRetry={query.refetch} /></Card>;
     if (query.isPending) return <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56 rounded-card" />)}</div>;
     if (!rows.length) return <Card><EmptyState title="No projects here" action={can('projects.create') && <Button asChild><Link to="/projects/new">New project</Link></Button>}>Change the filters, or start a project for a client.</EmptyState></Card>;
-    if (params.view === 'list') return <Card><DataTable label="Projects" rows={rows} meta={query.meta} sort={params.sort} onSort={(sort) => set({ sort })} onPage={(page) => set({ page })} columns={[col('name', 'Project', (p) => linkCell(`/projects/${p.id}`, p.name, p.client), true), col('manager', 'Project manager', (p) => p.manager), col('pod', 'Pod', (p) => p.pod), col('stage', 'Stage', (p) => p.stage?.name ?? ''), col('status', 'Status', (p) => <StatusBadge status={p.status} />), col('health', 'Health', (p) => <StatusBadge status={p.health} />), col('completion', 'Completion', (p) => <span className="flex min-w-28 items-center gap-2"><ProgressBar value={p.completion} label={`${p.name} completion`} className="flex-1" />{p.completion}%</span>), col('expectedCompletionDate', 'Due', (p) => shortDate(p.dueDate, zone), true)]} /></Card>;
+    if (params.view === 'list') return <Card><DataTable label="Projects" rows={rows} meta={query.meta} sort={params.sort} onSort={(sort) => set({ sort })} onPage={(page) => set({ page })} columns={[col('name', 'Project', (p) => linkCell(`/projects/${p.id}`, p.name, p.client), true), col('manager', 'Project manager', (p) => p.manager), /* PODS OFF: col('pod', 'Pod', (p) => p.pod), */ col('stage', 'Stage', (p) => p.stage?.name ?? ''), col('status', 'Status', (p) => <StatusBadge status={p.status} />), col('health', 'Health', (p) => <StatusBadge status={p.health} />), col('completion', 'Completion', (p) => <span className="flex min-w-28 items-center gap-2"><ProgressBar value={p.completion} label={`${p.name} completion`} className="flex-1" />{p.completion}%</span>), col('expectedCompletionDate', 'Due', (p) => shortDate(p.dueDate, zone), true)]} /></Card>;
     if (params.view === 'timeline') return <Timeline projects={rows} zone={zone} />;
     if (params.view === 'board') return <div className="flex gap-3 overflow-x-auto pb-3">{STATUSES.filter((s) => rows.some((p) => p.status === s)).map((s) => <section key={s} className="w-80 shrink-0 rounded-card bg-hover/70 p-2.5"><h3 className="flex items-center gap-2 px-1 pb-2"><StatusBadge status={s} /><span className="text-[13px] text-subtle">{rows.filter((p) => p.status === s).length}</span></h3><div className="space-y-2">{rows.filter((p) => p.status === s).map((p) => <LinkedCard key={p.id} p={p} zone={zone} />)}</div></section>)}</div>;
     return <><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map((p) => <LinkedCard key={p.id} p={p} zone={zone} />)}</div>{query.meta.pageCount > 1 && <Card className="mt-4"><Pagination meta={query.meta} onPage={(page) => set({ page })} /></Card>}</>;
@@ -69,7 +69,7 @@ export function ProjectGrid({ filter = {} }) {
         <SearchInput value={params.search} onChange={(search) => set({ search })} label="Search projects" />
         <FilterSelect label="Statuses" value={params.status} onChange={(status) => set({ status })} options={optionsOf(...STATUSES)} />
         <FilterSelect label="Priorities" value={params.priority} onChange={(priority) => set({ priority })} options={PRIORITIES} />
-        {pods.length > 0 && <FilterSelect label="Pods" value={params.pod} onChange={(pod) => set({ pod })} options={pods} />}
+        {/* PODS OFF: {pods.length > 0 && <FilterSelect label="Pods" value={params.pod} onChange={(pod) => set({ pod })} options={pods} />} */}
       </div>
       {body()}
     </>

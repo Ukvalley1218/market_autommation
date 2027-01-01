@@ -25,7 +25,7 @@ function forServices({ stages, nodes }, services) {
 }
 
 /** Resolves who does and who checks each kind of work in a workflow. `overrides` maps "doer" or "doer>checker" to an employee id. */
-function allocate(nodes, pod, seats, overrides = {}, staff = new Map()) {
+function allocate(nodes, pod, seats, overrides = {}, staff = new Map(), members = []) {
   const pairs = new Map();
   for (const card of nodes.filter((n) => !n.parentKey)) {
     const id = `${card.executionRole}>${card.checkerRole}`;
@@ -35,8 +35,8 @@ function allocate(nodes, pod, seats, overrides = {}, staff = new Map()) {
   }
   for (const entry of pairs.values()) {
     const chosen = (key) => overrides[key] && staff.get(String(overrides[key]));
-    const doer = chosen(entry.executionRole) ? { employee: chosen(entry.executionRole), via: 'manual' } : resolveRole(entry.executionRole, pod, seats);
-    const checker = chosen(entry.id) ? { employee: chosen(entry.id), via: 'manual' } : resolveRole(entry.checkerRole, pod, seats, { checking: true, not: doer.employee?._id });
+    const doer = chosen(entry.executionRole) ? { employee: chosen(entry.executionRole), via: 'manual' } : resolveRole(entry.executionRole, pod, seats, { members });
+    const checker = chosen(entry.id) ? { employee: chosen(entry.id), via: 'manual' } : resolveRole(entry.checkerRole, pod, seats, { checking: true, not: doer.employee?._id, members });
     if (checker.employee && doer.employee && String(checker.employee._id) === String(doer.employee._id)) checker.problem = 'The checker must be a different person.';
     Object.assign(entry, { doer, checker });
   }
@@ -47,10 +47,10 @@ const podStaff = async (organization) => new Map((await Employee.find({ organiza
 const person = (r) => ({ employee: r.employee && { id: r.employee._id, name: r.employee.name }, via: r.via, problem: r.problem ?? null, warning: r.warning ?? null });
 
 /** Steps 7 to 9 of the wizard: what would be created, who would do it and what is unresolved. Changes nothing. */
-export async function previewProject(organization, { template, pod, services = [], startDate, overrides }) {
+export async function previewProject(organization, { template, pod, members, services = [], startDate, overrides }) {
   const [version, seats, staff, clock] = await Promise.all([latestPublished(organization, template), loadSeats(organization), podStaff(organization), orgClock(organization)]);
   const definition = forServices(version, services);
-  const pairs = [...allocate(definition.nodes, pod, seats, overrides, staff).values()];
+  const pairs = [...allocate(definition.nodes, pod, seats, overrides, staff, members).values()];
   const summary = summarise(definition);
   return {
     version: version.number, summary,
@@ -74,16 +74,18 @@ export async function createProject({ organization, user, input, isDemo = false 
     if (existing) return existing;
   }
   const [client, manager, pod, version, seats, staff, clock] = await Promise.all([
-    Client.findOne({ _id: input.client, organization }), Employee.findOne({ _id: input.projectManager, organization, employmentStatus: 'active' }), Pod.findOne({ _id: input.pod, organization, isActive: true }),
+    Client.findOne({ _id: input.client, organization }), Employee.findOne({ _id: input.projectManager, organization, employmentStatus: 'active' }), input.pod ? Pod.findOne({ _id: input.pod, organization, isActive: true }) : null,
     latestPublished(organization, input.template), loadSeats(organization), podStaff(organization), orgClock(organization),
   ]);
   if (!client) throw notFound('Client');
-  if (!pod) throw notFound('Pod');
+  if (input.pod && !pod) throw notFound('Pod');
+  const members = [...new Set(input.members ?? [])];
+  if (members.some((id) => !staff.has(id))) throw badRequest('Some fields need attention.', [{ field: 'members', message: 'Choose only active employees.' }]);
   if (!manager || !seats.some((s) => s.designation?.key === 'PM' && s.holder?._id.equals(manager._id))) throw badRequest('Some fields need attention.', [{ field: 'projectManager', message: 'Choose someone who holds a Project Manager position.' }]);
 
   const { stages, nodes } = forServices(version, input.services ?? []);
   if (!nodes.length) throw badRequest('This workflow has no tasks for the chosen services.');
-  const pairs = allocate(nodes, pod._id, seats, input.overrides, staff);
+  const pairs = allocate(nodes, pod?._id, seats, input.overrides, staff, members);
   const unresolved = [...pairs.values()].filter((p) => p.doer.problem || p.checker.problem);
   if (unresolved.length) throw conflict(`${unresolved.length} allocations are unresolved. Choose a person for each before creating the project.`);
 
@@ -104,7 +106,7 @@ export async function createProject({ organization, user, input, isDemo = false 
   return inTransaction(async (session, emit) => {
     const code = await nextCode(Project, 'PRJ', organization, session);
     const [project] = await Project.create([{
-      organization, code, name: input.name, description: input.description, client: client._id, projectManager: manager._id, pod: pod._id, priority: input.priority, services: input.services, isDemo,
+      organization, code, name: input.name, description: input.description, client: client._id, projectManager: manager._id, pod: pod?._id, members, priority: input.priority, services: input.services, isDemo,
       status: stages[0].projectStatus ?? 'active', template: version.template, workflowVersion: version._id, workflowNumber: version.number, idempotencyKey: input.idempotencyKey,
       startDate: atHour(dayOf(0), 9, tz), expectedGoLiveDate: goLive && atHour(dayOf(goLive.dayEnd), 18, tz), expectedCompletionDate: input.expectedCompletionDate ? atHour(input.expectedCompletionDate, 18, tz) : atHour(dayOf(lastDay), 18, tz),
       stages: stages.map((s, i) => ({ key: s.key, order: i + 1, title: s.title, projectStatus: s.projectStatus, plannedStart: atHour(dayOf(s.dayStart), 9, tz), plannedEnd: atHour(dayOf(s.dayEnd), 18, tz) })),

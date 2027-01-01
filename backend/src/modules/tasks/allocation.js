@@ -11,16 +11,21 @@ export async function loadSeats(organization) {
  * Finds the person for a role: their pod's seat, then a shared seat, following vacant seats to their backup (BR-015).
  * `not` is a person who may not be chosen, which keeps the checker different from the doer (BR-006).
  * A checker may come from another pod when nobody in this one is left.
+ * With no pod, every position for the role counts, and those held by `members` come first.
  */
-export function resolveRole(role, pod, seats, { checking = false, not = null } = {}) {
+export function resolveRole(role, pod, seats, { checking = false, not = null, members = [] } = {}) {
   const byId = new Map(seats.map((s) => [String(s._id), s]));
   const samePod = (s) => s.pod && String(s.pod) === String(pod);
   const matching = seats.filter((s) => s.designation?.key === role);
   if (!matching.length) return { problem: `There is no ${role} position.` };
-  const order = [...matching.filter(samePod), ...matching.filter((s) => !s.pod), ...(checking ? matching.filter((s) => s.pod && !samePod(s)) : [])];
-  let reason = `No one in this pod holds ${role}.`;
+  const picked = new Set(members.map(String));
+  const isPicked = (s) => picked.has(String(s.holder?._id));
+  const order = pod
+    ? [...matching.filter(samePod), ...matching.filter((s) => !s.pod), ...(checking ? matching.filter((s) => s.pod && !samePod(s)) : [])]
+    : [...matching.filter(isPicked), ...matching.filter((s) => !isPicked(s))];
+  let reason = pod ? `No one in this pod holds ${role}.` : `No one holds ${role}.`;
   for (const seat of order) {
-    let at = seat, via = samePod(seat) ? 'seat' : seat.pod ? 'other_pod' : 'shared';
+    let at = seat, via = !pod ? (isPicked(seat) ? 'member' : 'seat') : samePod(seat) ? 'seat' : seat.pod ? 'other_pod' : 'shared';
     for (let hops = 0; at && !at.holder && hops < 5; hops += 1) { at = byId.get(String(at.backupPosition)); via = 'backup'; }
     const person = at?.holder;
     if (!person || person.employmentStatus !== 'active') { reason = `${seat.code} is not filled and has no available backup.`; continue; }

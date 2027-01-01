@@ -34,7 +34,7 @@ export const clientRoutes = crud({
 
 const { ObjectId } = mongoose;
 export const Handover = mongoose.model('Handover', new mongoose.Schema({
-  organization: { type: ObjectId, ref: 'Organization', required: true }, client: { type: ObjectId, ref: 'Client', required: true }, operationsDirector: { type: ObjectId, ref: 'User', required: true }, projectManager: { type: ObjectId, ref: 'Employee', required: true }, pod: { type: ObjectId, ref: 'Pod', required: true },
+  organization: { type: ObjectId, ref: 'Organization', required: true }, client: { type: ObjectId, ref: 'Client', required: true }, operationsDirector: { type: ObjectId, ref: 'User', required: true }, projectManager: { type: ObjectId, ref: 'Employee', required: true }, pod: { type: ObjectId, ref: 'Pod' },
   services: [String], notes: String, requiredDocuments: [{ _id: false, name: String, received: Boolean }], pendingActivities: [String], handedOverAt: { type: Date, required: true }, status: { type: String, enum: ['handed_over', 'acknowledged'], default: 'handed_over' }, acknowledgedAt: Date, acknowledgedBy: { type: ObjectId, ref: 'User' },
 }, { timestamps: true, collection: 'clientHandovers' }).index({ client: 1, createdAt: -1 }));
 
@@ -45,7 +45,7 @@ handoverRoutes.get('/', requirePermission('handovers.view'), validate({ query: z
   const scope = req.scope === 'organization' ? {} : { projectManager: req.user.employee?._id ?? null };
   ok(res, present(await Handover.find({ organization: req.user.organization, ...scope, ...(req.valid.query.client && { client: req.valid.query.client }) }).sort('-handedOverAt').limit(100).populate(populate).lean()));
 });
-handoverRoutes.post('/', requirePermission('handovers.create'), validate({ body: z.object({ client: objectId, projectManager: objectId, pod: objectId, services: z.array(z.string().trim().min(1).max(100)).max(50).default([]), notes: text(5000), requiredDocuments: z.array(z.object({ name: z.string().trim().min(1).max(150), received: z.boolean().default(false) })).max(50).default([]), pendingActivities: z.array(z.string().trim().min(1).max(300)).max(50).default([]), handedOverAt: z.iso.datetime().optional() }) }), async (req, res) => {
+handoverRoutes.post('/', requirePermission('handovers.create'), validate({ body: z.object({ client: objectId, projectManager: objectId, pod: objectId.optional(), services: z.array(z.string().trim().min(1).max(100)).max(50).default([]), notes: text(5000), requiredDocuments: z.array(z.object({ name: z.string().trim().min(1).max(150), received: z.boolean().default(false) })).max(50).default([]), pendingActivities: z.array(z.string().trim().min(1).max(300)).max(50).default([]), handedOverAt: z.iso.datetime().optional() }) }), async (req, res) => {
   const input = req.valid.body;
   await assertReferences(req.user.organization, input, { client: Client, projectManager: Employee, pod: Pod });
   const seat = await Position.findOne({ holder: input.projectManager }).populate('designation', 'key').lean();

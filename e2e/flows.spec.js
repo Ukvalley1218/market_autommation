@@ -20,7 +20,7 @@ test('a project goes from client to a finished, reviewed task', async ({ browser
   await od.getByRole('tab', { name: 'Onboarding' }).click();
   await od.getByRole('button', { name: 'Hand over to a project manager' }).click();
   await pick(od.getByRole('dialog'), 'Project manager', 'Ananya');
-  await pick(od.getByRole('dialog'), 'Pod', 'Pod A');
+  // PODS OFF: await pick(od.getByRole('dialog'), 'Pod', 'Pod A');
   await od.getByRole('dialog').getByRole('button', { name: 'Hand over' }).click();
   await expect(od.getByText('Waiting for manager')).toBeVisible();
 
@@ -39,10 +39,11 @@ test('a project goes from client to a finished, reviewed task', async ({ browser
   await pm.getByLabel('Project name').fill(name); await next();
   await pick(pm.locator('main'), 'Workflow', 'Sample'); await next();
   await pm.getByLabel('Paid advertising').uncheck(); await next();
-  await pick(pm.locator('main'), 'Pod', 'Pod A'); await next();
+  // PODS OFF: await pick(pm.locator('main'), 'Pod', 'Pod A'); await next();
+  await pm.locator('main').getByRole('checkbox').first().check(); await next();
   await next();
   await expect(pm.getByText(/8 stages, \d+ tasks/)).toBeVisible(); await next();
-  await expect(pm.getByText('People come from the pod’s positions', { exact: false })).toBeVisible(); await next();
+  await expect(pm.getByText('People are matched by position', { exact: false })).toBeVisible(); await next();
   // Anyone missing must be chosen before the project can be made.
   const problems = pm.locator('select.border-danger');
   for (let left = await problems.count(); left > 0; left = await problems.count()) {
@@ -242,7 +243,8 @@ test('office work: leave, rules, recurring tasks, roles, settings and reports', 
   await expect(page.getByRole('heading', { level: 1, name: 'Showroom digital launch' })).toBeVisible();
 });
 
-test('the wizard offers to create a pod when there is none', async ({ browser }) => {
+// PODS OFF: remove .skip when pods are enabled.
+test.skip('the wizard offers to create a pod when there is none', async ({ browser }) => {
   const page = await as(browser, admin);
   // Looks as if no pod exists until one is created here.
   let made = false;

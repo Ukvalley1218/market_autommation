@@ -30,7 +30,7 @@ projectRoutes.get('/', requirePermission('projects.view'), validate({ query: pag
 });
 
 /* Creation wizard */
-const planBody = z.object({ template: objectId, pod: objectId, services: z.array(z.string().max(100)).max(50).default([]), startDate: z.iso.date('Choose a start date.'), overrides: z.record(z.string(), objectId).default({}) });
+const planBody = z.object({ template: objectId, pod: objectId.optional(), members: z.array(objectId).max(50).default([]), services: z.array(z.string().max(100)).max(50).default([]), startDate: z.iso.date('Choose a start date.'), overrides: z.record(z.string(), objectId).default({}) });
 projectRoutes.get('/options/templates', requirePermission('projects.create'), async (req, res) => ok(res, present(await activeTemplates(req.user.organization))));
 projectRoutes.get('/options/services/:id', requirePermission('projects.create'), validate(idParam), async (req, res) => ok(res, await templateServices(req.user.organization, req.valid.params.id)));
 projectRoutes.post('/preview', requirePermission('projects.create'), validate({ body: planBody }), async (req, res) => ok(res, await previewProject(req.user.organization, req.valid.body)));
@@ -73,7 +73,7 @@ async function stageSummary(project) {
 
 projectRoutes.get('/:id', requirePermission('projects.view'), validate(idParam), async (req, res) => {
   const project = await load(req);
-  await project.populate([{ path: 'client', select: 'companyName industry code' }, { path: 'projectManager', select: 'name designation' }, { path: 'pod', select: 'name' }, { path: 'template', select: 'name' }, { path: 'allocations.employee', select: 'name designation availability' }]);
+  await project.populate([{ path: 'client', select: 'companyName industry code' }, { path: 'projectManager', select: 'name designation' }, { path: 'pod', select: 'name' }, { path: 'members', select: 'name designation availability' }, { path: 'template', select: 'name' }, { path: 'allocations.employee', select: 'name designation availability' }]);
   const [card] = await projectCards({ _id: project._id }, await orgClock(project.organization), {});
   const manages = async (permission) => Boolean(req.permissions[permission]) && Boolean(await Project.exists({ $and: [(await accessWith(req, permission)).project, { _id: project._id }] }));
   ok(res, { ...present(project), ...(await stageSummary(project)), summary: card, can: { edit: await manages('projects.edit'), assign: await manages('tasks.assign'), create: await manages('tasks.create') } });

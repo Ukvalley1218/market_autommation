@@ -15,7 +15,7 @@ import { FileUploader } from '@/features/documents/FileUploader';
 import { ApprovalsList } from '@/features/meetings/ApprovalsPage';
 import { MeetingsList } from '@/features/meetings/MeetingsPage';
 import { ProjectGrid } from '@/features/projects/ProjectGrid';
-import { useBasics, useGet, useOptions, usePeople, useSend } from '@/hooks/useData';
+import { useBasics, useGet, usePeople, useSend } from '@/hooks/useData';
 import { useTitle } from '@/hooks/useTitle';
 import { useCan, useUser } from '@/stores/auth';
 import { dateTime, day } from '@/utils/format';
@@ -39,7 +39,7 @@ export function ClientsPage() {
       filters={[{ name: 'status', label: 'Statuses', options: CLIENT_STATUS }, { name: 'industry', label: 'Industries', options: industries }]}
       columns={[
         col('companyName', 'Client', (c) => linkCell(`/clients/${c.id}`, c.companyName, c.code), true), col('industry', 'Industry', (c) => c.industry ?? ''), col('manager', 'Project manager', (c) => c.projectManager?.name ?? <span className="text-subtle">Not handed over</span>),
-        col('pod', 'Pod', (c) => c.pod?.name ?? ''), col('contact', 'Contact', (c) => c.contactPerson ?? ''), col('status', 'Status', (c) => <StatusBadge status={c.status} />),
+        /* PODS OFF: col('pod', 'Pod', (c) => c.pod?.name ?? ''), */ col('contact', 'Contact', (c) => c.contactPerson ?? ''), col('status', 'Status', (c) => <StatusBadge status={c.status} />),
       ]} />
   );
 }
@@ -51,7 +51,7 @@ function Handover({ client }) {
   const [open, setOpen] = useState(false);
   const query = useGet(can('handovers.view') && '/handovers', { client: client.id });
   const managers = useManagers();
-  const pods = useOptions(can('pods.view') ? '/pods' : null);
+  // PODS OFF: const pods = useOptions(can('pods.view') ? '/pods' : null);
   const waiting = query.data?.some((h) => h.status === 'handed_over');
   if (!can('handovers.view')) return <EmptyState title="You cannot see handovers" />;
   return (
@@ -59,10 +59,10 @@ function Handover({ client }) {
       {(list) => (
         <div className="space-y-4">
           {can('handovers.create') && !waiting && <Button onClick={() => setOpen(true)}><ArrowRightLeft />Hand over to a project manager</Button>}
-          {!list.length && <EmptyState icon={ArrowRightLeft} title="Not handed over yet">The Operations Director hands the client to a project manager and pod.</EmptyState>}
+          {!list.length && <EmptyState icon={ArrowRightLeft} title="Not handed over yet">The Operations Director hands the client to a project manager.</EmptyState>}
           {list.map((h) => (
             <article key={h.id} className="rounded-[14px] border p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{h.operationsDirector?.name} to {h.projectManager?.name}, {h.pod?.name}</p><StatusBadge status={h.status} /></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{h.operationsDirector?.name} to {h.projectManager?.name}{/* PODS OFF: , {h.pod?.name} */}</p><StatusBadge status={h.status} /></div>
               <p className="text-[13px] text-subtle">{dateTime(h.handedOverAt)}{h.acknowledgedAt && `, acknowledged ${dateTime(h.acknowledgedAt)}`}</p>
               {h.services.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{h.services.map((s) => <Pill key={s}>{s}</Pill>)}</div>}
               {h.notes && <p className="mt-3 whitespace-pre-wrap">{h.notes}</p>}
@@ -72,7 +72,7 @@ function Handover({ client }) {
             </article>
           ))}
           <FormModal open={open} onClose={() => setOpen(false)} wide title={`Hand over ${client.companyName}`} submitLabel="Hand over" success="Client handed over" values={{ services: client.services }}
-            fields={[{ name: 'projectManager', label: 'Project manager', type: 'select', options: managers, required: true }, { name: 'pod', label: 'Pod', type: 'select', options: pods, required: true }, { name: 'services', label: 'Services', type: 'tags' }, { name: 'notes', label: 'Notes', type: 'textarea' }, { name: 'requiredDocuments', label: 'Documents needed', type: 'lines', rows: 3 }, { name: 'pendingActivities', label: 'Still to do', type: 'lines', rows: 3 }]}
+            fields={[{ name: 'projectManager', label: 'Project manager', type: 'select', options: managers, required: true }, /* PODS OFF: { name: 'pod', label: 'Pod', type: 'select', options: pods, required: true }, */ { name: 'services', label: 'Services', type: 'tags' }, { name: 'notes', label: 'Notes', type: 'textarea' }, { name: 'requiredDocuments', label: 'Documents needed', type: 'lines', rows: 3 }, { name: 'pendingActivities', label: 'Still to do', type: 'lines', rows: 3 }]}
             onSubmit={(v) => run('/handovers', { ...v, client: client.id, requiredDocuments: v.requiredDocuments.map((name) => ({ name })) })} />
         </div>
       )}
@@ -112,7 +112,7 @@ export function ClientPage() {
           <Tabs label="Client sections" tabs={tabs} value={tab} onChange={(t) => setSearch({ tab: t }, { replace: true })} className="mb-4" />
           {tab === 'overview' && <div className="grid gap-4 lg:grid-cols-2">
             <SectionCard title="Company"><Details items={[['Contact person', c.contactPerson], ['Email', c.email && <a className="underline" href={`mailto:${c.email}`}>{c.email}</a>], ['Phone', c.phone && <a className="underline" href={`tel:${c.phone}`}>{c.phone}</a>], ['Website', c.website && <a className="underline" href={c.website} target="_blank" rel="noreferrer">{c.website}</a>], ['Address', c.address], ['Onboarding date', c.onboardingDate && day(c.onboardingDate, { dateStyle: 'medium' })]]} /></SectionCard>
-            <SectionCard title="Delivery"><Details items={[['Project manager', c.projectManager?.name], ['Pod', c.pod?.name], ['Services', c.services?.length > 0 && <span className="flex flex-wrap gap-1.5">{c.services.map((s) => <Pill key={s}>{s}</Pill>)}</span>], ['Weekly progress email', c.weeklyReport ? 'On' : 'Off'], ['Notes', c.notes && <span className="whitespace-pre-wrap">{c.notes}</span>]]} /></SectionCard>
+            <SectionCard title="Delivery"><Details items={[['Project manager', c.projectManager?.name], /* PODS OFF: ['Pod', c.pod?.name], */ ['Services', c.services?.length > 0 && <span className="flex flex-wrap gap-1.5">{c.services.map((s) => <Pill key={s}>{s}</Pill>)}</span>], ['Weekly progress email', c.weeklyReport ? 'On' : 'Off'], ['Notes', c.notes && <span className="whitespace-pre-wrap">{c.notes}</span>]]} /></SectionCard>
           </div>}
           {tab === 'projects' && <ProjectGrid filter={{ client: id }} />}
           {tab === 'onboarding' && <SectionCard title="Handover history"><Handover client={c} /></SectionCard>}

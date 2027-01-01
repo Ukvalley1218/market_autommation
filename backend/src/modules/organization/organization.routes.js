@@ -47,7 +47,7 @@ async function podStats(organization) {
     const people = load.people.filter((p) => mine.some((s) => s.holder?._id.equals(p.id)) && p.capacity);
     const sum = (k) => people.reduce((a, p) => a + p[k], 0);
     const t = tasks.find((x) => x._id && pod && x._id.equals(pod));
-    return { positions: present(mine), filled: mine.filter((s) => s.holder).length, vacant: mine.filter((s) => !s.holder).length, activeProjects: projects.filter((p) => pod && p.pod.equals(pod)).length, pendingTasks: t?.pending ?? 0, overdueTasks: t?.overdue ?? 0, utilization: sum('capacity') ? Math.round((sum('planned') / sum('capacity')) * 100) : null };
+    return { positions: present(mine), filled: mine.filter((s) => s.holder).length, vacant: mine.filter((s) => !s.holder).length, activeProjects: projects.filter((p) => pod && p.pod?.equals(pod)).length, pendingTasks: t?.pending ?? 0, overdueTasks: t?.overdue ?? 0, utilization: sum('capacity') ? Math.round((sum('planned') / sum('capacity')) * 100) : null };
   };
 }
 export const podRoutes = crud({

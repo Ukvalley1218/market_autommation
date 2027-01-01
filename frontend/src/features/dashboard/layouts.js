@@ -20,15 +20,16 @@ export const KPI = {
 
 const person = { kpis: ['pendingTasks', 'overdueTasks', 'blockedTasks', 'pendingReviews', 'completedTasks', 'utilization'] };
 
+// PODS OFF: add 'pods' back after 'performance' (founder, operations) and after 'vacancies' (hr).
 /** What each role sees, in order. The API has already limited the records to the person's scope. */
 export const LAYOUTS = {
   founder: {
     kpis: ['totalClients', 'activeProjects', 'completedProjects', 'totalEmployees', 'availableEmployees', 'utilization', 'pendingTasks', 'completedTasks', 'overdueTasks', 'blockedTasks', 'pendingReviews', 'completion'],
-    widgets: ['trend', 'status', 'performance', 'pods', 'projects', 'workload', 'bottlenecks', 'deadlines', 'reviews', 'calendar', 'blocked', 'activity', 'meetings', 'vacancies'],
+    widgets: ['trend', 'status', 'performance', 'projects', 'workload', 'bottlenecks', 'deadlines', 'reviews', 'calendar', 'blocked', 'activity', 'meetings', 'vacancies'],
   },
   operations: {
     kpis: ['activeProjects', 'overdueTasks', 'blockedTasks', 'pendingReviews', 'availableEmployees', 'utilization'],
-    widgets: ['performance', 'pods', 'workload', 'bottlenecks', 'projects', 'deadlines', 'blocked', 'vacancies', 'trend', 'status', 'meetings', 'reviews', 'activity'],
+    widgets: ['performance', 'workload', 'bottlenecks', 'projects', 'deadlines', 'blocked', 'vacancies', 'trend', 'status', 'meetings', 'reviews', 'activity'],
   },
   manager: {
     kpis: ['activeProjects', 'pendingTasks', 'overdueTasks', 'blockedTasks', 'pendingReviews', 'completedTasks'],
@@ -38,6 +39,6 @@ export const LAYOUTS = {
   checker: { kpis: ['pendingReviews', 'activeProjects'], widgets: ['reviews', 'deadlines', 'activity'] },
   hr: {
     kpis: ['totalEmployees', 'availableEmployees', 'utilization', 'activeProjects', 'pendingTasks', 'overdueTasks'],
-    widgets: ['workload', 'bottlenecks', 'vacancies', 'pods', 'meetings'],
+    widgets: ['workload', 'bottlenecks', 'vacancies', 'meetings'],
   },
 };
